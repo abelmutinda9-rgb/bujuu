@@ -1,0 +1,56 @@
+name: BUJUU APK
+
+on:
+  push:
+    branches: [cmp-rewrite]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bujuu-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build BUJUU APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare local properties
+        run: touch local.properties
+
+      - name: Build APK
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk out/BUJUU.apk
+          ls -lh out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: BUJUU-apk
+          path: out/BUJUU.apk
+          if-no-files-found: error
+          retention-days: 30

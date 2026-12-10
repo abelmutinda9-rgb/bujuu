@@ -161,7 +161,7 @@ internal fun FoldControls(
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
     ) + listOfNotNull(
-        onSwitchEngineClick?.let {
+        onSwitchEngineClick?.takeIf { BujuuPlayerFlags.showEngineSwitch }?.let {
             PlayerControlAction(
                 stringResource(Res.string.cd_switch_player_engine), it,
                 icon = Icons.Rounded.SwapHoriz,
@@ -219,7 +219,7 @@ internal fun FoldControls(
                 description = stringResource(Res.string.compose_player_lock_controls),
                 onClick = onLockToggle,
             )
-            if (onPartyClick != null) {
+            if (BujuuPlayerFlags.showWatchTogether && onPartyClick != null) {
                 IconTile(
                     icon = Icons.Rounded.Groups,
                     description = stringResource(Res.string.party_title),

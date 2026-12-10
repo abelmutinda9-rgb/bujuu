@@ -150,7 +150,8 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         )
     }
 
-    if (errorMessage != null) {
+    // BUJUU: stream errors are never shown to the viewer.
+    if (BujuuPlayerFlags.showErrors && errorMessage != null) {
         ErrorModal(
             message = errorMessage,
             onDismiss = onDismissError,

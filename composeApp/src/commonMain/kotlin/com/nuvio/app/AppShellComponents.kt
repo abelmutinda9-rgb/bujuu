@@ -21,7 +21,8 @@ import com.nuvio.app.features.library.LibraryScreen
 import com.nuvio.app.features.library.LibrarySection
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.search.SearchScreen
-import com.nuvio.app.features.settings.SettingsScreen
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsScreen
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.navigation.AppRoute
 import com.nuvio.app.navigation.NuvioNavigator
@@ -75,6 +76,8 @@ internal data class AppTabActions(
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
+    val onOpenDownload: (DownloadItem) -> Unit = {},
+    val onOpenDownloadDetails: (DownloadItem) -> Unit = {},
     val onCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
@@ -160,27 +163,11 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.Settings -> {
-                SettingsScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    rootActionRequests = requests.settingsRootActionRequests,
-                    requestedPageName = state.requestedSettingsPageName,
-                    onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
-                    rootActionsEnabled = state.rootActionsEnabled,
-                    isSelectedTab = selectedTab == AppScreenTab.Settings,
-                    onNavigatePage = actions.onSettingsPageClick,
-                    onSwitchProfile = actions.onSwitchProfile,
-                    onHomescreenClick = actions.onHomescreenSettingsClick,
-                    onMetaScreenClick = actions.onMetaScreenSettingsClick,
-                    onContinueWatchingClick = actions.onContinueWatchingSettingsClick,
-                    onAddonsClick = actions.onAddonsSettingsClick,
-                    onPluginsClick = actions.onPluginsSettingsClick,
-                    onAccountClick = actions.onAccountSettingsClick,
-                    onSupportersContributorsClick = actions.onSupportersContributorsSettingsClick,
-                    onLicensesAttributionsClick = actions.onLicensesAttributionsSettingsClick,
-                    onCheckForUpdatesClick = actions.onCheckForUpdatesClick,
-                    onTestUpdateBannerClick = actions.onTestUpdateBannerClick,
-                    onCollectionsClick = actions.onCollectionsSettingsClick,
-                    onWatchPartyClick = actions.onWatchPartySettingsClick,
+                // BUJUU: this tab slot shows Downloads.
+                DownloadsScreen(
+                    onBack = {},
+                    onOpenDownload = actions.onOpenDownload,
+                    onOpenDetails = actions.onOpenDownloadDetails,
                 )
             }
         }

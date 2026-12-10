@@ -163,21 +163,21 @@ fun DetailMetaInfo(
             )
         }
 
-        if (meta.director.isNotEmpty()) {
+        if (false && meta.director.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_director),
                 value = meta.director.joinToString(", "),
             )
         }
 
-        if (meta.writer.isNotEmpty()) {
+        if (false && meta.writer.isNotEmpty()) {
             MetaLabelValueRow(
                 label = stringResource(Res.string.details_writer),
                 value = meta.writer.joinToString(", "),
             )
         }
 
-        if (!meta.description.isNullOrBlank()) {
+        if (false && !meta.description.isNullOrBlank()) {
             ExpandableDescription(
                 text = meta.description,
                 collapsedMaxLines = 3,

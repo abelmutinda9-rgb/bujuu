@@ -2285,8 +2285,8 @@ private fun metaSectionHasContent(
     when (key) {
         MetaScreenSectionKey.ACTIONS -> true
         MetaScreenSectionKey.OVERVIEW -> true
-        MetaScreenSectionKey.PRODUCTION -> hasProductionSection
-        MetaScreenSectionKey.CAST -> meta.cast.isNotEmpty()
+        MetaScreenSectionKey.PRODUCTION -> false // BUJUU: no production logos
+        MetaScreenSectionKey.CAST -> false // BUJUU: no top cast
         MetaScreenSectionKey.COMMENTS -> shouldShowComments && (isCommentsLoading || comments.isNotEmpty() || !commentsError.isNullOrBlank())
         MetaScreenSectionKey.TRAILERS -> hasTrailersSection
         MetaScreenSectionKey.EPISODES -> hasEpisodes
@@ -2355,8 +2355,8 @@ private fun ConfiguredMetaSections(
         when (key) {
             MetaScreenSectionKey.ACTIONS -> true
             MetaScreenSectionKey.OVERVIEW -> true
-            MetaScreenSectionKey.PRODUCTION -> hasProductionSection
-            MetaScreenSectionKey.CAST -> meta.cast.isNotEmpty()
+            MetaScreenSectionKey.PRODUCTION -> false // BUJUU: no production logos
+            MetaScreenSectionKey.CAST -> false // BUJUU: no top cast
             MetaScreenSectionKey.COMMENTS -> shouldShowComments && (isCommentsLoading || comments.isNotEmpty() || !commentsError.isNullOrBlank())
             MetaScreenSectionKey.TRAILERS -> hasTrailersSection
             MetaScreenSectionKey.EPISODES -> hasEpisodes
@@ -2394,11 +2394,11 @@ private fun ConfiguredMetaSections(
                 )
             }
             MetaScreenSectionKey.PRODUCTION -> {
-                if (hasProductionSection) {
+                if (false && hasProductionSection) {
                     DetailProductionSection(meta = meta, showHeader = showHeader, onCompanyClick = onCompanyClick)
                 }
             }
-            MetaScreenSectionKey.CAST -> {
+            MetaScreenSectionKey.CAST -> if (false) {
                 DetailCastSection(
                     cast = meta.cast,
                     showHeader = showHeader,

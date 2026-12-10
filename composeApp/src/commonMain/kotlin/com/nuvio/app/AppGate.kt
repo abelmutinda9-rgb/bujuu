@@ -367,10 +367,30 @@ internal fun AppGate(
         }
     }
 
+    // BUJUU: install catalogs, subtitles and sources once the app is open.
+    LaunchedEffect(gateScreen) {
+        if (gateScreen == AppGateScreen.Main.name) {
+            com.nuvio.app.core.bujuu.BujuuDefaults.seed()
+        }
+    }
+
     LaunchedEffect((authState as? AuthState.Authenticated)?.userId) {
         val authenticatedState = authState as? AuthState.Authenticated ?: return@LaunchedEffect
         ProfileRepository.ensureLoaded(authenticatedState.userId)
         ProfileRepository.pullProfiles()
+        // BUJUU: no profile screens. Create one local profile automatically.
+        if (authenticatedState.isAnonymous && ProfileRepository.state.value.profiles.isEmpty()) {
+            ProfileRepository.pushProfiles(
+                listOf(
+                    com.nuvio.app.features.profiles.ProfilePushPayload(
+                        profileIndex = 1,
+                        name = "BUJUU",
+                        avatarColorHex = "#1E88E5",
+                    ),
+                ),
+            )
+            ProfileRepository.setRememberLastProfileEnabled(true)
+        }
     }
 
     LaunchedEffect(

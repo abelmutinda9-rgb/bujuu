@@ -68,14 +68,14 @@ internal fun PlayerToolbar(
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
-        if (onSwitchEngineClick != null) {
+        if (BujuuPlayerFlags.showEngineSwitch && onSwitchEngineClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.cd_switch_player_engine),
                 icon = Icons.Rounded.SwapHoriz,
                 onClick = onSwitchEngineClick,
             )
         }
-        if (onPartyClick != null) {
+        if (BujuuPlayerFlags.showWatchTogether && onPartyClick != null) {
             PlayerAction(
                 description = stringResource(Res.string.party_title),
                 icon = Icons.Rounded.Groups,
@@ -261,7 +261,7 @@ internal fun playerControlActions(
                 icon = Icons.AutoMirrored.Rounded.Toc,
             )
         },
-        onSourcesClick?.let {
+        onSourcesClick?.takeIf { BujuuPlayerFlags.showSourcesButton }?.let {
             PlayerControlAction(
                 stringResource(Res.string.compose_player_sources), it,
                 painter = appIconPainter(AppIconResource.PlayerSource),
@@ -281,7 +281,7 @@ internal fun playerControlActions(
             stringResource(resizeMode.labelRes), onResizeModeClick,
             painter = appIconPainter(AppIconResource.PlayerAspectRatio),
         ),
-        onOpenInExternalPlayer?.let {
+        onOpenInExternalPlayer?.takeIf { BujuuPlayerFlags.showExternalPlayer }?.let {
             PlayerControlAction(
                 stringResource(Res.string.streams_open_external_player), it,
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,

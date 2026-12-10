@@ -505,7 +505,7 @@ private fun PlayerHeader(
                             onClick = onSubmitIntroClick,
                         )
                     }
-                    if (onOpenInExternalPlayer != null) {
+                    if (BujuuPlayerFlags.showExternalPlayer && onOpenInExternalPlayer != null) {
                         PlayerHeaderIconButton(
                             icon = Icons.Filled.SwapHoriz,
                             contentDescription = stringResource(Res.string.streams_open_external_player),
@@ -514,7 +514,7 @@ private fun PlayerHeader(
                             onClick = onOpenInExternalPlayer,
                         )
                     }
-                    if (onPartyClick != null) {
+                    if (BujuuPlayerFlags.showWatchTogether && onPartyClick != null) {
                         PlayerHeaderIconButton(
                             icon = Icons.Rounded.Groups,
                             contentDescription = stringResource(Res.string.party_title),

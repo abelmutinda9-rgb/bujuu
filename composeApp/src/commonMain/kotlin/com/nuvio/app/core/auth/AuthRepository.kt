@@ -47,6 +47,10 @@ object AuthRepository {
         if (initialized) return
         initialized = true
 
+        // BUJUU: no login. Every install runs as a local (anonymous) user.
+        if (AuthStorage.loadAnonymousUserId() == null) {
+            signInAnonymously()
+        }
         val savedAnonId = AuthStorage.loadAnonymousUserId()
         if (savedAnonId != null) {
             _state.value = AuthState.Authenticated(

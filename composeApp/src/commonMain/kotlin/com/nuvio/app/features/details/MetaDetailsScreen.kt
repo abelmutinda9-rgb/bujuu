@@ -102,6 +102,7 @@ import com.nuvio.app.core.ui.rememberHeroStretchState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.nuvio.app.features.details.components.DetailActions
+import com.nuvio.app.features.details.components.BujuuDownloadDialog
 import com.nuvio.app.features.details.components.CommentDetailSheet
 import com.nuvio.app.features.details.components.DetailAdditionalInfoSection
 import com.nuvio.app.features.details.components.DetailCastSection
@@ -1194,6 +1195,7 @@ fun MetaDetailsScreen(
                                                 onHeightChanged = { heroHeightPx.intValue = it },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
                                                     {
+                                                        var bujuuTabletShowDownload by remember { mutableStateOf(false) }
                                                         DetailActions(
                                                             playLabel = playButtonLabel,
                                                             playEnabled = isPrimaryPlayEnabled,
@@ -1207,7 +1209,13 @@ fun MetaDetailsScreen(
                                                             onWatchedClick = toggleWatched,
                                                             onSaveClick = toggleSaved,
                                                             onSaveLongClick = openLibraryListPicker,
+                                                            onDownloadClick = { bujuuTabletShowDownload = true },
+                                                            onTrailerClick = meta.trailers.firstOrNull()?.let { trailer -> { resolveTrailer(trailer) } },
+                                                            showAudioToggle = meta.isBujuuAnime(),
                                                         )
+                                                        if (bujuuTabletShowDownload) {
+                                                            BujuuDownloadDialog(meta = meta, onDismiss = { bujuuTabletShowDownload = false })
+                                                        }
                                                     }
                                                 } else {
                                                     null
@@ -1852,6 +1860,12 @@ fun MetaDetailsScreen(
     }
 }
 
+/** BUJUU: anime titles get the SUB / DUB switch. */
+private fun MetaDetails.isBujuuAnime(): Boolean =
+    id.startsWith("kitsu:") || id.startsWith("mal:") || id.startsWith("anilist:") ||
+        type.equals("anime", ignoreCase = true) ||
+        genres.any { it.equals("anime", ignoreCase = true) || it.equals("animation", ignoreCase = true) && country?.contains("japan", ignoreCase = true) == true }
+
 private fun MetaDetails.isSeriesLikeForEpisodeRatings(): Boolean {
     val normalizedType = type.trim().lowercase()
     val hasNumberedEpisodes = videos.any { it.season != null && it.episode != null }
@@ -2370,6 +2384,7 @@ private fun ConfiguredMetaSections(
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
+                var bujuuShowDownload by remember { mutableStateOf(false) }
                 DetailActions(
                     playLabel = playButtonLabel,
                     playEnabled = isPrimaryPlayEnabled,
@@ -2383,7 +2398,13 @@ private fun ConfiguredMetaSections(
                     onWatchedClick = onWatchedClick,
                     onSaveClick = onSaveClick,
                     onSaveLongClick = onSaveLongClick,
+                    onDownloadClick = { bujuuShowDownload = true },
+                    onTrailerClick = meta.trailers.firstOrNull()?.let { trailer -> { onTrailerClick(trailer) } },
+                    showAudioToggle = meta.isBujuuAnime(),
                 )
+                if (bujuuShowDownload) {
+                    BujuuDownloadDialog(meta = meta, onDismiss = { bujuuShowDownload = false })
+                }
             }
             MetaScreenSectionKey.OVERVIEW -> {
                 DetailMetaInfo(

@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -80,7 +85,7 @@ internal fun MainTabsDestination(
         val navBarHazeState = rememberHazeState()
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
-        // BUJUU tabs: Home, Discover, Downloads (Sports is added when its feed is ready).
+        // BUJUU tabs: Home, Sports, Discover, Downloads.
         val floatingNavigationItems = listOf(
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Home,
@@ -89,9 +94,15 @@ internal fun MainTabsDestination(
                 label = stringResource(Res.string.compose_nav_home),
             ),
             FloatingNavigationItem(
+                selected = selectedTab == AppScreenTab.Library,
+                onClick = { onTabSelected(AppScreenTab.Library) },
+                icon = Icons.Filled.SportsSoccer,
+                label = "Sports",
+            ),
+            FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Search,
                 onClick = { onTabSelected(AppScreenTab.Search) },
-                drawable = Res.drawable.sidebar_search,
+                icon = Icons.Filled.Explore,
                 label = "Discover",
             ),
             FloatingNavigationItem(
@@ -118,9 +129,15 @@ internal fun MainTabsDestination(
                             contentDescription = stringResource(Res.string.compose_nav_home),
                         )
                         NavItem(
+                            selected = selectedTab == AppScreenTab.Library,
+                            onClick = { onTabSelected(AppScreenTab.Library) },
+                            icon = Icons.Filled.SportsSoccer,
+                            contentDescription = "Sports",
+                        )
+                        NavItem(
                             selected = selectedTab == AppScreenTab.Search,
                             onClick = { onTabSelected(AppScreenTab.Search) },
-                            icon = Res.drawable.sidebar_search,
+                            icon = Icons.Filled.Explore,
                             contentDescription = "Discover",
                         )
                         NavItem(
@@ -173,13 +190,20 @@ internal fun MainTabsDestination(
                         NavBarStyle.COMPACT -> navBarScrollState.collapse()
                         else -> {}
                     }
-                    FloatingNavigationBar(
+                    // BUJUU: the bar hides while scrolling down and returns when scrolling up.
+                    AnimatedVisibility(
+                        visible = navBarStyleSetting != NavBarStyle.ADAPTIVE || navBarScrollState.labelVisibility > 0.5f,
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        scrollState = navBarScrollState,
-                        hazeState = navBarHazeState,
-                        items = floatingNavigationItems,
-                        glowEnabled = navBarGlowEnabled,
-                    )
+                        enter = slideInVertically { it },
+                        exit = slideOutVertically { it },
+                    ) {
+                        FloatingNavigationBar(
+                            scrollState = navBarScrollState,
+                            hazeState = navBarHazeState,
+                            items = floatingNavigationItems,
+                            glowEnabled = navBarGlowEnabled,
+                        )
+                    }
                 }
             }
         }

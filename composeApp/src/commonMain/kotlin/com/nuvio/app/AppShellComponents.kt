@@ -145,21 +145,8 @@ internal fun AppTabHost(
             }
 
             AppScreenTab.Library -> {
-                LibraryScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    scrollToTopRequests = requests.libraryScrollToTopRequests,
-                    onPosterClick = actions.onLibraryPosterClick,
-                    onPosterLongClick = actions.onLibraryPosterLongClick,
-                    onSectionViewAllClick = actions.onLibrarySectionViewAllClick,
-                    onCloudFilePlay = actions.onCloudFilePlay,
-                    onConnectCloudClick = actions.onConnectCloudClick,
-                    onCatalogClick = actions.onCatalogClick,
-                    onPreviewClick = actions.onPosterClick,
-                    onPreviewLongClick = actions.onPosterLongClick,
-                    onDownloadsClick = actions.onDownloadsClick,
-                    onCalendarClick = actions.onCalendarClick,
-                    disintegrationRequest = state.libraryDisintegrationRequest,
-                )
+                // BUJUU: this tab slot shows Sports.
+                com.nuvio.app.features.sports.SportsScreen(modifier = Modifier.fillMaxSize())
             }
 
             AppScreenTab.Settings -> {

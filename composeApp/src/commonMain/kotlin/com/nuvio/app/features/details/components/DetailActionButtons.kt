@@ -35,6 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -73,6 +78,7 @@ fun DetailActionButtons(
     playLabel: String = stringResource(Res.string.action_play),
     playEnabled: Boolean = true,
     pinnedAction: DetailSecondaryAction? = null,
+    extraActions: List<DetailSecondaryAction> = emptyList(),
     secondaryActions: List<DetailSecondaryAction> = emptyList(),
     actionsMenuLabel: String = stringResource(Res.string.details_actions_menu_label),
     isTablet: Boolean = false,
@@ -145,6 +151,22 @@ fun DetailActionButtons(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+
+            // BUJUU: always-visible buttons (Trailer, Download) instead of the three-dot menu.
+            extraActions.forEach { action ->
+                Spacer(modifier = Modifier.width(12.dp))
+                DetailIconAction(
+                    label = action.label,
+                    icon = action.icon,
+                    active = action.isActive,
+                    progress = 1f,
+                    size = iconButtonSize,
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action.onClick()
+                    },
+                )
             }
 
             if (pinnedAction != null) {
@@ -257,6 +279,9 @@ fun DetailActions(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    onDownloadClick: (() -> Unit)? = null,
+    onTrailerClick: (() -> Unit)? = null,
+    showAudioToggle: Boolean = false,
 ) {
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
@@ -266,34 +291,78 @@ fun DetailActions(
             onClick = onClick,
         )
     }
-    DetailActionButtons(
-        playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
-        playEnabled = playEnabled,
-        pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
-        secondaryActions = buildList {
-            if (!shuffleEnabled) shuffleAction?.let(::add)
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
-                    icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
-                    isActive = isWatched,
-                    onClick = onWatchedClick,
-                ),
-            )
-            add(
-                DetailSecondaryAction(
-                    label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-                    icon = if (isSaved) Icons.Default.Bookmark else Icons.Default.Add,
-                    isActive = isSaved,
-                    onClick = onSaveClick,
-                    onLongClick = onSaveLongClick,
-                ),
-            )
-        },
-        isTablet = isTablet,
-        onPlayClick = onPlayClick,
-        onPlayLongClick = onPlayLongClick,
-    )
+    val bujuuMode = onDownloadClick != null
+    val extraActions = buildList {
+        onTrailerClick?.let { add(DetailSecondaryAction(label = "Trailer", icon = Icons.Default.Movie, onClick = it)) }
+        onDownloadClick?.let { add(DetailSecondaryAction(label = "Download", icon = Icons.Default.Download, onClick = it)) }
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DetailActionButtons(
+            playLabel = if (playEnabled) playLabel else stringResource(Res.string.playback_unavailable),
+            playEnabled = playEnabled,
+            pinnedAction = shuffleAction?.takeIf { shuffleEnabled && !bujuuMode },
+            extraActions = extraActions,
+            secondaryActions = if (bujuuMode) emptyList() else buildList {
+                if (!shuffleEnabled) shuffleAction?.let(::add)
+                add(
+                    DetailSecondaryAction(
+                        label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
+                        icon = if (isWatched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                        isActive = isWatched,
+                        onClick = onWatchedClick,
+                    ),
+                )
+                add(
+                    DetailSecondaryAction(
+                        label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
+                        icon = if (isSaved) Icons.Default.Bookmark else Icons.Default.Add,
+                        isActive = isSaved,
+                        onClick = onSaveClick,
+                        onLongClick = onSaveLongClick,
+                    ),
+                )
+            },
+            isTablet = isTablet,
+            onPlayClick = onPlayClick,
+            onPlayLongClick = onPlayLongClick,
+        )
+        if (showAudioToggle) {
+            BujuuAudioToggle()
+        }
+    }
+}
+
+/** BUJUU: SUB / DUB switch for anime. Picks which audio plays first. */
+@Composable
+fun BujuuAudioToggle(modifier: Modifier = Modifier) {
+    val audio by com.nuvio.app.features.streams.BujuuSourcePreference.audio.collectAsState()
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.nuvio.app.features.streams.BujuuSourcePreference.Audio.entries.forEach { option ->
+            val selected = option == audio
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = if (selected) MaterialTheme.colorScheme.onBackground else backdropControlColor(MaterialTheme.colorScheme.surfaceVariant),
+                contentColor = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(
+                    text = option.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier
+                        .clickable(role = Role.Button) {
+                            com.nuvio.app.features.streams.BujuuSourcePreference.setAudio(option)
+                        }
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

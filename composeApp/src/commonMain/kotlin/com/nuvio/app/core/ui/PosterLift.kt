@@ -3,6 +3,14 @@ package com.nuvio.app.core.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
@@ -91,12 +99,32 @@ internal fun Modifier.posterCardClickable(
         }
         .then(this)
     if (onClick == null && onLongClick == null) return posterModifier
-    return posterModifier
+    // BUJUU: shrink a little while pressed, buzz on tap, and grow when a TV remote focuses it.
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val haptics = LocalHapticFeedback.current
+    val pressScale by animateFloatAsState(
+        targetValue = when {
+            pressed -> 0.94f
+            focused -> 1.06f
+            else -> 1f
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "bujuu_poster_press",
+    )
+    return Modifier
+        .graphicsLayer {
+            scaleX = pressScale
+            scaleY = pressScale
+        }
+        .then(posterModifier)
         .combinedClickable(
-            interactionSource = null,
+            interactionSource = interaction,
             indication = if (onPosterClickAnchor == null) LocalIndication.current else null,
             onClick = {
                 if (onClick != null) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     source.bounds?.let { bounds ->
                         onPosterClickAnchor?.invoke(
                             PosterZoomAnchor(bounds, zoomImageUrl, zoomCornerRadius).also { it.source = source },

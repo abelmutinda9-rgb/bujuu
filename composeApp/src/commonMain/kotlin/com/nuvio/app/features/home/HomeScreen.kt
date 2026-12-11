@@ -1205,6 +1205,10 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
+                    item(key = "bujuu_live_matches", contentType = "live_matches") {
+                        com.nuvio.app.features.sports.HomeLiveMatchesStrip(horizontalPadding = homeSectionPadding)
+                    }
+
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {

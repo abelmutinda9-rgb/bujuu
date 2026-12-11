@@ -160,6 +160,13 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 if (event.type != KeyEventType.KeyDown || playerControlsLocked) return@onKeyEvent false
                 when {
                     event.key == Key.Spacebar -> togglePlayback()
+                    // BUJUU: TV remote keys
+                    event.key == Key.DirectionCenter || event.key == Key.Enter ||
+                        event.key == Key.NumPadEnter || event.key == Key.MediaPlayPause -> togglePlayback()
+                    event.key == Key.MediaPlay && !playbackSnapshot.isPlaying -> togglePlayback()
+                    event.key == Key.MediaPause && playbackSnapshot.isPlaying -> togglePlayback()
+                    event.key == Key.MediaFastForward && playbackGesturesEnabled -> seekBy(30_000L)
+                    event.key == Key.MediaRewind && playbackGesturesEnabled -> seekBy(-30_000L)
                     event.key == Key.DirectionLeft && playbackGesturesEnabled -> seekBy(-10_000L)
                     event.key == Key.DirectionRight && playbackGesturesEnabled -> seekBy(10_000L)
                     event.key == Key.DirectionUp -> changeVolumeBy(PlayerKeyVolumeStep)

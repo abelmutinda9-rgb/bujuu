@@ -370,7 +370,11 @@ internal fun AppGate(
     // BUJUU: install catalogs, subtitles and sources once the app is open.
     LaunchedEffect(gateScreen) {
         if (gateScreen == AppGateScreen.Main.name) {
-            com.nuvio.app.core.bujuu.BujuuDefaults.seed()
+            // Retries a few times in case the phone was offline when the app opened.
+            for (attempt in 0 until 6) {
+                if (com.nuvio.app.core.bujuu.BujuuDefaults.seed()) break
+                kotlinx.coroutines.delay(20_000)
+            }
         }
     }
 

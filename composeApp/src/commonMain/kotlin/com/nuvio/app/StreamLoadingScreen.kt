@@ -25,6 +25,8 @@ internal fun StreamLoadingScreen(
     preparingPlayback: Boolean = false,
     /** Replaces the generic preparing text, such as the release automatic fallback is trying. */
     preparingMessage: String? = null,
+    /** BUJUU: the only text ever shown here, e.g. "Not available right now". Otherwise a spinner. */
+    noticeMessage: String? = null,
 ) {
     val message = when {
         !showStatus -> null
@@ -42,6 +44,7 @@ internal fun StreamLoadingScreen(
         title = launch.title,
         onBack = onBack,
         horizontalSafePadding = 0.dp,
-        message = message,
+        // BUJUU: spinner only; status text is kept for logs but not shown.
+        message = noticeMessage,
     )
 }

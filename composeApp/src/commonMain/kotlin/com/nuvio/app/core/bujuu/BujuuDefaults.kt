@@ -30,26 +30,33 @@ object BujuuDefaults {
 
     private var seeded = false
 
-    suspend fun seed() {
-        if (seeded) return
-        seeded = true
+    /** Runs on every launch until catalogs and the source pack are both installed (retries if offline). */
+    suspend fun seed(): Boolean {
+        if (seeded) return true
+        var complete = true
         runCatching {
             AddonRepository.initialize()
             val installed = AddonRepository.uiState.value.addons.map { it.manifestUrl }.toSet()
             addonUrls.filterNot { it in installed }.forEach { url ->
-                runCatching { AddonRepository.addAddon(url) }
+                runCatching { AddonRepository.addAddon(url) }.onFailure { complete = false }
             }
-        }
+        }.onFailure { complete = false }
         if (AppFeaturePolicy.pluginsEnabled) {
             runCatching {
                 PluginRepository.initialize()
                 if (PluginRepository.uiState.value.repositories.isEmpty()) {
                     val result = PluginRepository.addRepository(PLUGIN_REPO_URL)
                     if (result is AddPluginRepositoryResult.Success) {
-                        disabledScraperIds.forEach { PluginRepository.toggleScraper(it, false) }
+                        val scrapers = PluginRepository.uiState.value.scrapers
+                        scrapers.filter { s -> disabledScraperIds.any { s.id.endsWith(":$it", ignoreCase = true) } }
+                            .forEach { PluginRepository.toggleScraper(it.id, false) }
+                    } else {
+                        complete = false
                     }
                 }
-            }
+            }.onFailure { complete = false }
         }
+        seeded = complete
+        return complete
     }
 }

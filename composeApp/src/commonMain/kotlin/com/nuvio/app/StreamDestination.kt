@@ -987,6 +987,15 @@ internal fun StreamDestination(
             ?.let { SharedStream(label = sharedLabel, stream = it.toStreamItem()) }
     }
 
+    val bujuuNothingToPlay = !launch.manualSelection &&
+        streamsUiState.requestToken == expectedStreamsRequestToken &&
+        streamsUiState.autoPlayDecided &&
+        !streamsUiState.isAnyLoading &&
+        streamsUiState.groups.none { it.isLoading } &&
+        streamsUiState.autoPlayStream == null &&
+        !streamsUiState.showDirectAutoPlayOverlay &&
+        pendingP2pStreamOpen == null
+
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalStreamHighlight provides streamHighlight,
@@ -1064,6 +1073,16 @@ internal fun StreamDestination(
                 onBack = onBack,
                 preparingPlayback = preparingServerStream,
                 preparingMessage = usenetFallbackMessage,
+            )
+        } else if (bujuuNothingToPlay) {
+            // BUJUU: every source finished and none could play. No source list, just a short notice.
+            StreamLoadingScreen(
+                launch = launch,
+                state = StreamsUiState(),
+                showStatus = false,
+                resolvingDebridStream = false,
+                onBack = onBack,
+                noticeMessage = "Not available right now",
             )
         }
     }

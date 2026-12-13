@@ -39,6 +39,9 @@ jobs:
         run: touch local.properties
 
       - name: Build APK
+        env:
+          # Optional. Without it the app finds movie IDs through Cinemeta.
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
 
       - name: Rename APK

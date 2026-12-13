@@ -18,6 +18,16 @@ object TmdbService {
     suspend fun ensureTmdbId(videoId: String, mediaType: String, fallbackImdbId: String? = null): String? {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
 
+        // BUJUU: anime from the Kitsu catalog. Kitsu -> IMDb -> TMDB.
+        val trimmedId = videoId.trim()
+        if (trimmedId.startsWith("kitsu:", ignoreCase = true)) {
+            val kitsuId = trimmedId.substringAfter(':').substringBefore(':').trim()
+            val imdbId = BujuuIdLookup.kitsuToImdb(kitsuId)
+                ?: fallbackImdbId?.trim()?.substringBefore(':')?.takeIf { it.startsWith("tt", ignoreCase = true) }
+                ?: return null
+            return imdbToTmdb(imdbId = imdbId, mediaType = mediaType, apiKey = apiKey)
+        }
+
         val normalized = videoId
             .removePrefix("tmdb:")
             .removePrefix("movie:")
@@ -73,17 +83,23 @@ object TmdbService {
             imdbToTmdbCache[cacheKey]?.let { return it }
         }
 
-        val body = fetch<TmdbFindResponse>(
-            endpoint = "find/$imdbId",
-            apiKey = apiKey,
-            query = mapOf("external_source" to "imdb_id"),
-        ) ?: return null
+        val body = if (apiKey.isNotBlank()) {
+            fetch<TmdbFindResponse>(
+                endpoint = "find/$imdbId",
+                apiKey = apiKey,
+                query = mapOf("external_source" to "imdb_id"),
+            )
+        } else {
+            null
+        }
 
-        val resultId = when (normalizedType) {
-            "movie" -> body.movieResults.firstOrNull()?.id
-            "tv" -> body.tvResults.firstOrNull()?.id
-            else -> body.movieResults.firstOrNull()?.id ?: body.tvResults.firstOrNull()?.id
-        }?.takeIf { it > 0 }?.toString()
+        val resultId = body?.let {
+            when (normalizedType) {
+                "movie" -> it.movieResults.firstOrNull()?.id
+                "tv" -> it.tvResults.firstOrNull()?.id
+                else -> it.movieResults.firstOrNull()?.id ?: it.tvResults.firstOrNull()?.id
+            }?.takeIf { id -> id > 0 }?.toString()
+        } ?: BujuuIdLookup.imdbToTmdbViaCinemeta(imdbId, normalizedType) // BUJUU: works with no TMDB key
 
         if (resultId != null) {
             cacheMutex.withLock {

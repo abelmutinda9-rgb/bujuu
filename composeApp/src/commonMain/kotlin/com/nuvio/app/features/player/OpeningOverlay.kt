@@ -56,6 +56,11 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_close
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * BUJUU: the loading screen before a video starts is plain black with a spinner,
+ * the same as the player. No backdrop, logo or title. [message] is only shown when a
+ * screen passes one on purpose (for example "Not available right now").
+ */
 @Composable
 internal fun OpeningOverlay(
     artwork: String?,
@@ -67,56 +72,11 @@ internal fun OpeningOverlay(
     message: String? = null,
     progress: Float? = null,
 ) {
-    val contentAlpha by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
-        label = "openingOverlayContentAlpha",
-    )
-    val pulse = rememberInfiniteTransition(label = "openingOverlayContentPulse")
-    val contentScale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "openingOverlayContentScale",
-    )
-    var logoLoadError by remember(logo) { mutableStateOf(false) }
-    val logoUrl = logo?.takeIf { it.isNotBlank() }
-
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        val logoWidth = minOf(320.dp, maxWidth - 48.dp)
-        val logoHeight = minOf(180.dp, maxHeight * 0.4f)
-        val titleFontSize = if (maxWidth < 600.dp) 30.sp else 42.sp
-        if (artwork != null) {
-            AsyncImage(
-                model = artwork,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.3f),
-                                0.35f to Color.Black.copy(alpha = 0.6f),
-                                0.7f to Color.Black.copy(alpha = 0.8f),
-                                1f to Color.Black.copy(alpha = 0.9f),
-                            ),
-                        ),
-                    ),
-            )
-        }
-
         NuvioBackButton(
             onClick = onBack,
             modifier = Modifier
@@ -124,150 +84,45 @@ internal fun OpeningOverlay(
                 .padding(LocalVerticalBarPadding.current)
                 .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                 .padding(top = 20.dp, start = horizontalSafePadding, end = horizontalSafePadding + 20.dp),
-            containerColor = Color.Black.copy(alpha = 0.3f),
+            containerColor = Color.White.copy(alpha = 0.12f),
             contentColor = Color.White,
             buttonSize = 44.dp,
             iconSize = 24.dp,
             contentDescription = stringResource(Res.string.compose_player_close),
         )
-
-        val targetProgress = progress?.coerceIn(0f, 1f)
-        val animatedProgress by animateFloatAsState(
-            targetValue = targetProgress ?: 0f,
-            animationSpec = tween(
-                durationMillis = if ((targetProgress ?: 0f) >= 0.999f) 160 else 400,
-                easing = LinearEasing,
-            ),
-            label = "openingOverlayP2pProgress",
-        )
-        val progressActive = targetProgress != null
-        Layout(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(centeredVerticalBarPadding(24.dp)),
-            content = {
-                Box(contentAlignment = Alignment.Center) {
-                    if (logoUrl != null && !logoLoadError) {
-                        Box(
-                            modifier = Modifier
-                                .width(logoWidth)
-                                .height(logoHeight),
-                        ) {
-                            AsyncImage(
-                                model = logoUrl,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        alpha = if (progressActive) 0.25f else contentAlpha
-                                        if (!progressActive) {
-                                            scaleX = contentScale
-                                            scaleY = contentScale
-                                        }
-                                    },
-                                contentScale = ContentScale.Fit,
-                                onError = { logoLoadError = true },
-                            )
-                            if (progressActive) {
-                                AsyncImage(
-                                    model = logoUrl,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .drawWithContent {
-                                            clipRect(right = size.width * animatedProgress) {
-                                                this@drawWithContent.drawContent()
-                                            }
-                                        },
-                                    contentScale = ContentScale.Fit,
-                                )
-                            }
-                        }
-                    } else if (!title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            style = MaterialTheme.nuvioTypeScale.displayMd.copy(
-                                fontSize = titleFontSize,
-                                fontWeight = FontWeight.ExtraBold,
-                            ),
-                            modifier = Modifier
-                                .padding(horizontal = 24.dp)
-                                .graphicsLayer {
-                                    alpha = contentAlpha
-                                    scaleX = contentScale
-                                    scaleY = contentScale
-                                },
-                        )
-                    } else {
-                        NuvioLoadingIndicator(
-                            modifier = Modifier.size(54.dp),
-                        )
-                    }
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val showHorizontalProgress = progressActive && (logoUrl == null || logoLoadError)
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Crossfade(
-                        targetState = message?.takeIf { it.isNotBlank() },
-                        animationSpec = tween(260),
-                        label = "openingLoadingMessage",
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val shownMessage = message?.takeIf { it.isNotBlank() }
+            if (shownMessage == null) {
+                NuvioLoadingIndicator(modifier = Modifier.size(54.dp))
+            } else {
+                Text(
+                    text = shownMessage,
+                    color = Color.White.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+            val targetProgress = progress?.coerceIn(0f, 1f)
+            if (targetProgress != null && shownMessage == null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .width(200.dp)
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                    ) { loadingMessage ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (loadingMessage != null) {
-                                Text(
-                                    text = loadingMessage,
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 24.dp),
-                                )
-                            }
-                        }
-                    }
-                    if (showHorizontalProgress) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(240.dp)
-                                .height(4.dp)
-                                .background(
-                                    color = Color.White.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(2.dp),
-                                ),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(animatedProgress)
-                                    .height(4.dp)
-                                    .background(
-                                        color = Color.White.copy(alpha = 0.85f),
-                                        shape = RoundedCornerShape(2.dp),
-                                    ),
-                            )
-                        }
-                    }
+                            .fillMaxWidth(targetProgress)
+                            .height(3.dp)
+                            .background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(2.dp)),
+                    )
                 }
-            },
-        ) { measurables, constraints ->
-            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-            val artworkContent = measurables[0].measure(looseConstraints)
-            val artworkTop = (constraints.maxHeight - artworkContent.height) / 2
-            val statusTop = artworkTop + artworkContent.height
-            val statusContent = measurables[1].measure(
-                looseConstraints.copy(maxHeight = constraints.maxHeight - statusTop),
-            )
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                artworkContent.placeRelative((constraints.maxWidth - artworkContent.width) / 2, artworkTop)
-                statusContent.placeRelative((constraints.maxWidth - statusContent.width) / 2, statusTop)
             }
         }
     }

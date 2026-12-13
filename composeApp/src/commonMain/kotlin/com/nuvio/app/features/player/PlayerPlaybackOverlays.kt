@@ -94,7 +94,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             onBack = onBackWithProgress,
             horizontalSafePadding = horizontalSafePadding,
             modifier = Modifier.fillMaxSize(),
-            message = openingLoadingMessage,
+            message = null, // BUJUU: spinner only
             progress = p2pInitialLoadingProgress,
         )
     }

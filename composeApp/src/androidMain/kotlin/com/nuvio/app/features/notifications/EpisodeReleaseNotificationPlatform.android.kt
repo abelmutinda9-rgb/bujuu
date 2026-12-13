@@ -68,6 +68,8 @@ internal actual object EpisodeReleaseNotificationPlatform {
         }
     }
 
+    internal fun applicationContextOrNull(): Context? = appContext
+
     fun initialize(context: Context) {
         appContext = context.applicationContext
         ensureNotificationChannel()

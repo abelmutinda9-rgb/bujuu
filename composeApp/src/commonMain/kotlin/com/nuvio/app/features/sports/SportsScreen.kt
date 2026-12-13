@@ -64,6 +64,8 @@ internal fun SportsScreen(modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(true) }
     var filter by remember { mutableStateOf(FILTER_ALL) }
     var query by remember { mutableStateOf("") }
+    var channels by remember { mutableStateOf<List<SportsChannelGroup>>(emptyList()) }
+    LaunchedEffect(Unit) { channels = SportsChannelsRepository.load() }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -143,6 +145,12 @@ internal fun SportsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        item(key = "channels") {
+            SportsChannelsRow(
+                channels.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) },
+            )
+        }
+
         if (loading) {
             item {
                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
@@ -213,6 +221,9 @@ internal fun SportsMatchCard(match: SportsMatch, modifier: Modifier = Modifier) 
                 SideRow(away)
             } else {
                 Text(match.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            }
+            if (match.state == SportsMatchState.Upcoming) {
+                NotifyMeButton(match)
             }
         }
     }

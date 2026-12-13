@@ -236,8 +236,10 @@ object HomeRepository {
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
             val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
+            val heroDefinitions = currentDefinitions
                 .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+            // BUJUU: the banner rotates through trending titles.
+            (heroDefinitions.filter { BujuuHomeRows.isHeroSource(it.key) }.ifEmpty { heroDefinitions })
                 .mapNotNull { definition -> cachedSections[definition.cacheKey] }
                 .map { section -> section.withPosterOverlay().withReleaseFilter() }
                 .flatMap { section -> section.items }
@@ -270,6 +272,7 @@ object HomeRepository {
             manifestUrl = manifestUrl,
             type = type,
             catalogId = catalogId,
+            genre = genre,
             maxItems = HOME_CATALOG_PREVIEW_FETCH_LIMIT,
             forceRefresh = forceRefresh,
         )
@@ -288,6 +291,7 @@ object HomeRepository {
                     manifestUrl = manifestUrl,
                     contentType = type,
                     catalogId = catalogId,
+                    genre = genre,
                     supportsPagination = supportsPagination,
                 ),
                 items = emptyList(),
@@ -305,6 +309,7 @@ object HomeRepository {
                 manifestUrl = manifestUrl,
                 contentType = type,
                 catalogId = catalogId,
+                genre = genre,
                 supportsPagination = supportsPagination,
             ),
             items = items,

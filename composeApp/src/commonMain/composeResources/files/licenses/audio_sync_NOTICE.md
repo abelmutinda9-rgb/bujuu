@@ -1,6 +1,6 @@
 # Audio subtitle sync attribution
 
-Ported from DavidVamaiotu/NuvioTV-Reshaped, branch `subtitle-autosync-tester`,
+Ported from DavidVamaiotu/BUJUU-Reshaped, branch `subtitle-autosync-tester`,
 commit `05d4562c84acfbfd3af60b0e02ad4eb1611450c1` (tester.21), under the repository's GPL-3.0 license.
 
 The bundled `silero_vad_v5_16k.bin` resource contains float16 weights converted
@@ -37,7 +37,7 @@ https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12
 The model is not bundled with the app. Its files are downloaded on demand into private app
 storage. The preferred files are an ORT-format conversion of that model (onnxruntime 1.28.0,
 CPU, extended optimizations), mirrored with its license, notice and conversion details in the
-gigaspeech-2023-12-12-ort-v1 release of https://github.com/NuvioMedia/speech-models. When
+gigaspeech-2023-12-12-ort-v1 release of https://github.com/BUJUUMedia/speech-models. When
 they cannot be fetched, the original ONNX files are downloaded directly from the repository
 above, pinned to commit f7515a672ffb69232794aaaa44a0a360f7f25cd1. Every file's size and
 SHA-256 is verified before use.

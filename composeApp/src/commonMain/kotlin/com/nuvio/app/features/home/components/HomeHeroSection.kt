@@ -323,11 +323,19 @@ fun HomeHeroSection(
                         }
                     }
 
-                    if (!layout.isTablet) {
-                        Spacer(modifier = Modifier.height(14.dp))
+                    // BUJUU: Play and Trailer on the banner.
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Surface(
                             modifier = Modifier
                                 .clickable(enabled = onItemClick != null) {
+                                    com.nuvio.app.features.home.BujuuHeroAction.request(
+                                        currentItem.id,
+                                        com.nuvio.app.features.home.BujuuHeroAction.PLAY,
+                                    )
                                     onItemClick?.invoke(currentItem)
                                 },
                             color = MaterialTheme.colorScheme.onBackground,
@@ -335,8 +343,28 @@ fun HomeHeroSection(
                             shape = RoundedCornerShape(40.dp),
                         ) {
                             Text(
-                                text = stringResource(Res.string.home_view_details),
-                                modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                text = "\u25B6  Play",
+                                modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .clickable(enabled = onItemClick != null) {
+                                    com.nuvio.app.features.home.BujuuHeroAction.request(
+                                        currentItem.id,
+                                        com.nuvio.app.features.home.BujuuHeroAction.TRAILER,
+                                    )
+                                    onItemClick?.invoke(currentItem)
+                                },
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.18f),
+                            contentColor = MaterialTheme.colorScheme.onBackground,
+                            shape = RoundedCornerShape(40.dp),
+                        ) {
+                            Text(
+                                text = "Trailer",
+                                modifier = Modifier.padding(horizontal = 26.dp, vertical = 12.dp),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )

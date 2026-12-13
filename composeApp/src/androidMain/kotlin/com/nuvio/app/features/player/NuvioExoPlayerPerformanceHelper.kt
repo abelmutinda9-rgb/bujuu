@@ -244,5 +244,5 @@ internal object NuvioExoPlayerPerformanceHelper {
         }
     }
 
-    private const val TAG = "NuvioExoPerf"
+    private const val TAG = "BujuuExoPerf"
 }

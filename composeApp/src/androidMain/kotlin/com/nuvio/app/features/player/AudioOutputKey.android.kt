@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
-private const val AUDIO_OUTPUT_TAG = "NuvioAudioOutput"
+private const val AUDIO_OUTPUT_TAG = "BujuuAudioOutput"
 
 /** Lets flapping add/remove events settle into one output decision. */
 private const val AUDIO_OUTPUT_CHANGE_DEBOUNCE_MS = 700L

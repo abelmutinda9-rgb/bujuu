@@ -347,7 +347,7 @@
     <string name="compose_auth_link_code_expired">Срок действия этого кода истек.</string>
     <string name="compose_auth_link_creating_code">Создание кода…</string>
     <string name="compose_auth_link_failed">Не удалось войти по ссылке.</string>
-    <string name="compose_auth_link_open">Открыть nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Открыть BUJUU</string>
     <string name="compose_auth_link_open_failed">Не удалось открыть ссылку.</string>
     <string name="compose_auth_link_sign_in">Войти по ссылке</string>
     <string name="compose_auth_link_signing_in">Вход в систему…</string>
@@ -390,8 +390,8 @@
     <string name="server_official_action">Используйте официальный сервер</string>
     <string name="server_switching">Переключение…</string>
     <string name="server_error_invalid_url">Введите действительный HTTP или HTTPS Backend URL.</string>
-    <string name="server_error_official_active">api.nuvio.tv является официальным сервером и уже выбран.</string>
-    <string name="server_error_official_available">api.nuvio.tv — официальный сервер. Закройте это диалоговое окно и выберите «Использовать официальный сервер», чтобы вернуться обратно.</string>
+    <string name="server_error_official_active">BUJUU является официальным сервером и уже выбран.</string>
+    <string name="server_error_official_available">BUJUU — официальный сервер. Закройте это диалоговое окно и выберите «Использовать официальный сервер», чтобы вернуться обратно.</string>
     <string name="server_error_connection">Не удалось достичь конечной точки обнаружения. Проверьте URL и доступность сервера.</string>
     <string name="server_error_http">Конечная точка обнаружения вернула HTTP %1$d.</string>
     <string name="server_error_response_too_large">Размер документа обнаружения превышает допустимый.</string>
@@ -565,7 +565,7 @@
     <string name="settings_licenses_attributions_section_app">ЛИЦЕНЗИЯ НА ПРИЛОЖЕНИЕ</string>
     <string name="settings_licenses_attributions_section_data">ДАННЫЕ И УСЛУГИ</string>
     <string name="settings_licenses_attributions_section_playback">ЛИЦЕНЗИЯ НА ВОСПРОИЗВЕДЕНИЕ</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Мобильный</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Исходный код и условия лицензии доступны в репозитории проекта.</string>
     <string name="settings_licenses_attributions_nuvio_license">Лицензия GNU General Public License v3.0.</string>
     <string name="settings_licenses_attributions_tmdb_title">База данных фильмов (TMDB)</string>

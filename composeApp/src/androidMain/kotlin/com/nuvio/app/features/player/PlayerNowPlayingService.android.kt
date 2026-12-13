@@ -14,7 +14,7 @@ import com.nuvio.app.core.concurrent.ConflatedTaskDispatcher
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal const val NOW_PLAYING_TAG = "NuvioNowPlaying"
+internal const val NOW_PLAYING_TAG = "BujuuNowPlaying"
 internal const val NOW_PLAYING_CHANNEL_ID = "nuvio_playback"
 internal const val NOW_PLAYING_NOTIFICATION_ID = 0x4E55
 private const val ACTION_START_FOREGROUND = "com.nuvio.app.nowplaying.START_FOREGROUND"
@@ -91,7 +91,7 @@ private sealed interface PlayerNowPlayingServiceCommand {
 
 private object PlayerNowPlayingServiceController {
     private val executor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "NuvioNowPlayingService").apply { isDaemon = true }
+        Thread(runnable, "BujuuNowPlayingService").apply { isDaemon = true }
     }
     private val startRequested = AtomicBoolean(false)
     private val commands = ConflatedTaskDispatcher<PlayerNowPlayingServiceCommand>(

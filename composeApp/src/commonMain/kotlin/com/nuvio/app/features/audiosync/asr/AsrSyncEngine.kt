@@ -314,7 +314,7 @@ internal class AsrSyncEngine(
     private fun ensureWorker() {
         if (workerStarted) return
         workerStarted = true
-        startAudioSyncThread("NuvioAsrSync") { runWorker() }
+        startAudioSyncThread("BujuuAsrSync") { runWorker() }
     }
 
     private fun runWorker() {

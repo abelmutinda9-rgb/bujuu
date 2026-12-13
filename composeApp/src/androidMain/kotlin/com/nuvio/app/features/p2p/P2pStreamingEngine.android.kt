@@ -36,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val TAG = "P2pStreamingEngine"
-private const val DIAGNOSTIC_TAG = "NuvioP2PDiag"
+private const val DIAGNOSTIC_TAG = "BujuuP2PDiag"
 private const val DIAGNOSTIC_SAMPLE_INTERVAL_MS = 1_000L
 
 internal fun buildNuvioEngineConfig(
@@ -321,7 +321,7 @@ actual object P2pStreamingEngine {
                 )) {
                 throw CancellationException("P2P stream start was cancelled")
             }
-            Log.i(TAG, "Nuvio Engine stream ready: ${stream.url}")
+            Log.i(TAG, "BUJUU Engine stream ready: ${stream.url}")
             Log.i(
                 DIAGNOSTIC_TAG,
                 "start request=$requestSequence phase=route_ready elapsedMs=${elapsedSince(startedAtMs)} " +
@@ -474,7 +474,7 @@ actual object P2pStreamingEngine {
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
-            Log.w(TAG, "Error stopping Nuvio Engine stream route", error)
+            Log.w(TAG, "Error stopping BUJUU Engine stream route", error)
         }
     }
 
@@ -505,10 +505,10 @@ actual object P2pStreamingEngine {
         val stateDirectory = File(context.noBackupFilesDir, "nuvio-engine/state")
         val cacheDirectory = File(context.cacheDir, "nuvio-engine")
         check(stateDirectory.mkdirs() || stateDirectory.isDirectory) {
-            "Could not create the Nuvio Engine state directory"
+            "Could not create the BUJUU Engine state directory"
         }
         check(cacheDirectory.mkdirs() || cacheDirectory.isDirectory) {
-            "Could not create the Nuvio Engine cache directory"
+            "Could not create the BUJUU Engine cache directory"
         }
         migrateNestedPayloadDirectory(cacheDirectory)
         return NuvioEngine.create(
@@ -526,7 +526,7 @@ actual object P2pStreamingEngine {
             observeEngineEvents(created)
             Log.i(
                 TAG,
-                "Using Nuvio Engine ${NuvioEngine.version} (${NuvioEngine.protocolBackendVersion})"
+                "Using BUJUU Engine ${NuvioEngine.version} (${NuvioEngine.protocolBackendVersion})"
             )
             Log.i(
                 DIAGNOSTIC_TAG,
@@ -551,7 +551,7 @@ actual object P2pStreamingEngine {
             try {
                 target.shutdown()
             } catch (error: Exception) {
-                Log.w(TAG, "Error shutting down Nuvio Engine", error)
+                Log.w(TAG, "Error shutting down BUJUU Engine", error)
             }
             if (engine == null) {
                 refreshCacheStateFromDisk()
@@ -646,7 +646,7 @@ actual object P2pStreamingEngine {
                     } catch (cancellation: CancellationException) {
                         throw cancellation
                     } catch (error: Exception) {
-                        Log.w(TAG, "Error sampling Nuvio Engine stream progress", error)
+                        Log.w(TAG, "Error sampling BUJUU Engine stream progress", error)
                         null
                     }
                     val aggregate = activeEngine.stats.value

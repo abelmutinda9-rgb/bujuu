@@ -483,7 +483,7 @@
     <string name="settings_licenses_attributions_section_app">LICENȚĂ APLICAȚIE</string>
     <string name="settings_licenses_attributions_section_data">DATE ȘI SERVICII</string>
     <string name="settings_licenses_attributions_section_playback">LICENȚĂ REDARE</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Codul sursă și termenii licenței sunt disponibili în depozitul proiectului.</string>
     <string name="settings_licenses_attributions_nuvio_license">Licențiat sub GNU General Public License v3.0.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>

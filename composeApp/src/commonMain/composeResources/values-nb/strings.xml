@@ -506,7 +506,7 @@
     <string name="compose_auth_link_code_expired">Denne koden er utløpt.</string>
     <string name="compose_auth_link_creating_code">Oppretter kode…</string>
     <string name="compose_auth_link_failed">Innlogging med lenke mislyktes.</string>
-    <string name="compose_auth_link_open">Åpne nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Åpne BUJUU</string>
     <string name="compose_auth_link_open_failed">Kunne ikke åpne lenken.</string>
     <string name="compose_auth_link_sign_in">Logg inn med lenke</string>
     <string name="compose_auth_link_signing_in">Logger inn…</string>
@@ -1271,8 +1271,8 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="server_error_invalid_url">Skriv inn en gyldig HTTP- eller HTTPS Backend-URL.</string>
     <string name="server_error_missing_configuration">Discovery-dokumentet mangler en gyldig Backend-URL eller publishable key.</string>
     <string name="server_error_not_self_hosted">Discovery-dokumentet identifiserer ikke en selvhostet server.</string>
-    <string name="server_error_official_active">api.nuvio.tv er den offisielle serveren og er allerede valgt.</string>
-    <string name="server_error_official_available">api.nuvio.tv er den offisielle serveren. Lukk denne dialogen og velg Bruk offisiell server for å bytte tilbake.</string>
+    <string name="server_error_official_active">BUJUU er den offisielle serveren og er allerede valgt.</string>
+    <string name="server_error_official_available">BUJUU er den offisielle serveren. Lukk denne dialogen og velg Bruk offisiell server for å bytte tilbake.</string>
     <string name="server_error_response_too_large">Discovery-dokumentet er større enn tillatt.</string>
     <string name="server_error_restart">Serveren ble lagret, men appen kunne ikke starte på nytt automatisk. Start den på nytt manuelt.</string>
     <string name="server_error_save">Kunne ikke lagre serverkonfigurasjonen.</string>
@@ -1601,7 +1601,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
     <string name="settings_licenses_attributions_nuvio_body">Kildekode og lisensvilkår finnes i prosjektets repository.</string>
     <string name="settings_licenses_attributions_nuvio_license">Lisensiert under GNU General Public License v3.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_premiumize_body">BUJUU kobler til Premiumize for kontoautentisering, tilgang til skybibliotek, cachesjekker og skyavspillingsfunksjoner. BUJUU er ikke tilknyttet eller godkjent av Premiumize.</string>
     <string name="settings_licenses_attributions_premiumize_title">Premiumize</string>
     <string name="settings_licenses_attributions_section_app">APP-LISENS</string>

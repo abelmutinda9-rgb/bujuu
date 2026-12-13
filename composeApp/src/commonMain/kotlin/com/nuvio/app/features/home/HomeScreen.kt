@@ -1209,6 +1209,16 @@ fun HomeScreen(
                         com.nuvio.app.features.sports.HomeLiveMatchesStrip(horizontalPadding = homeSectionPadding)
                     }
 
+                    item(key = "bujuu_sports_channels", contentType = "channels") {
+                        com.nuvio.app.features.sports.HomeSportsChannelsRow()
+                    }
+
+                    onCatalogClick?.let { openCatalog ->
+                        item(key = "bujuu_genres", contentType = "genres") {
+                            BujuuGenreChips(horizontalPadding = homeSectionPadding, onOpen = openCatalog)
+                        }
+                    }
+
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {

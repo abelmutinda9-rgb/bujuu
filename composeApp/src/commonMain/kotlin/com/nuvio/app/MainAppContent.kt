@@ -905,6 +905,14 @@ internal fun MainAppContent(
             navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
         }
 
+        // BUJUU: live sports channels open in the BUJUU player.
+        androidx.compose.runtime.SideEffect {
+            com.nuvio.app.features.sports.BujuuLivePlayer.open = { launch ->
+                val liveLaunchId = PlayerLaunchStore.put(launch)
+                navController.navigate(PlayerRoute(launchId = liveLaunchId, title = launch.title))
+            }
+        }
+
         fun openExternalStreamUrl(url: String): Boolean {
             val opened = runCatching {
                 uriHandler.openUri(url)

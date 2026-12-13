@@ -140,7 +140,7 @@
     <string name="compose_auth_link_code_expired">Αυτός ο κωδικός έληξε.</string>
     <string name="compose_auth_link_creating_code">Δημιουργία κωδικού…</string>
     <string name="compose_auth_link_failed">Η σύνδεση μέσω συνδέσμου απέτυχε.</string>
-    <string name="compose_auth_link_open">Άνοιγμα nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Άνοιγμα BUJUU</string>
     <string name="compose_auth_link_open_failed">Δεν ήταν δυνατό το άνοιγμα του συνδέσμου.</string>
     <string name="compose_auth_link_sign_in">Σύνδεση με σύνδεσμο</string>
     <string name="compose_auth_link_signing_in">Γίνεται σύνδεση…</string>
@@ -181,8 +181,8 @@
     <string name="server_official_action">Χρήση επίσημου διακομιστή</string>
     <string name="server_switching">Εναλλαγή…</string>
     <string name="server_error_invalid_url">Εισαγάγετε ένα έγκυρο URL διακομιστή HTTP ή HTTPS.</string>
-    <string name="server_error_official_active">Το api.nuvio.tv είναι ο επίσημος διακομιστής και είναι ήδη επιλεγμένο.</string>
-    <string name="server_error_official_available">Το api.nuvio.tv είναι ο επίσημος διακομιστής. Κλείστε αυτό το παράθυρο διαλόγου και επιλέξτε «Χρήση επίσημου διακομιστή» για να επιστρέψετε.</string>
+    <string name="server_error_official_active">Το BUJUU είναι ο επίσημος διακομιστής και είναι ήδη επιλεγμένο.</string>
+    <string name="server_error_official_available">Το BUJUU είναι ο επίσημος διακομιστής. Κλείστε αυτό το παράθυρο διαλόγου και επιλέξτε «Χρήση επίσημου διακομιστή» για να επιστρέψετε.</string>
     <string name="server_error_connection">Δεν ήταν δυνατή η πρόσβαση στο τελικό σημείο ανακάλυψης. Ελέγξτε το URL και τη διαθεσιμότητα του διακομιστή.</string>
     <string name="server_error_http">Το τελικό σημείο ανακάλυψης επέστρεψε HTTP %1$d.</string>
     <string name="server_error_response_too_large">Το έγγραφο ανακάλυψης είναι μεγαλύτερο από το επιτρεπόμενο.</string>
@@ -2229,7 +2229,7 @@
     <string name="settings_licenses_attributions_mpvkit_title">MPVKit</string>
     <string name="settings_licenses_attributions_nuvio_body">Ο πηγαίος κώδικας και οι όροι αδειοδότησης είναι διαθέσιμοι στο αποθετήριο του έργου.</string>
     <string name="settings_licenses_attributions_nuvio_license">Αδειοδοτείται υπό την GNU General Public License v3.0.</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_premiumize_body">Το BUJUU συνδέεται με το Premiumize για ταυτοποίηση λογαριασμού, πρόσβαση σε βιβλιοθήκη Cloud, ελέγχους προσωρινής μνήμης και λειτουργίες αναπαραγωγής από το Cloud. Το BUJUU δεν σχετίζεται με το Premiumize ούτε έχει την υποστήριξή του.</string>
     <string name="settings_licenses_attributions_premiumize_title">Premiumize</string>
     <string name="settings_licenses_attributions_section_app">ΑΔΕΙΑ ΕΦΑΡΜΟΓΗΣ</string>

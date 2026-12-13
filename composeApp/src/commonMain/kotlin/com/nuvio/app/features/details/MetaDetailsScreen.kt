@@ -880,6 +880,19 @@ fun MetaDetailsScreen(
                         }
                     }
                 }
+                // BUJUU: Play / Trailer pressed on the Home banner.
+                LaunchedEffect(meta.id, isPrimaryPlayEnabled, meta.trailers.size) {
+                    val action = com.nuvio.app.features.home.BujuuHeroAction.consume(
+                        id = meta.id,
+                        playReady = isPrimaryPlayEnabled,
+                        trailerReady = meta.trailers.isNotEmpty(),
+                    )
+                    when (action) {
+                        com.nuvio.app.features.home.BujuuHeroAction.PLAY -> onPrimaryPlayClick()
+                        com.nuvio.app.features.home.BujuuHeroAction.TRAILER ->
+                            meta.trailers.firstOrNull()?.let { resolveTrailer(it) }
+                    }
+                }
                 val manualPlayHandler = onPlayManually
                 val showManualPlayOption = manualPlayHandler != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)
                 val onPrimaryPlayLongClick: (() -> Unit)? = manualPlayHandler

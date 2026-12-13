@@ -4,7 +4,7 @@ import android.util.Log
 
 /** Debug-only logcat, with stream/subtitle URLs redacted before logging. */
 internal object SyncLog {
-    private const val TAG = "NuvioAudioSync"
+    private const val TAG = "BujuuAudioSync"
     private val url = Regex("""https?://[^\s]+""")
 
     @Volatile

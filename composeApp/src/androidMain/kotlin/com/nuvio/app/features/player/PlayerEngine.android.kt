@@ -108,8 +108,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
-private const val TAG = "NuvioPlayer"
-private const val PLAYER_DIAGNOSTIC_TAG = "NuvioPlayerDiag"
+private const val TAG = "BujuuPlayer"
+private const val PLAYER_DIAGNOSTIC_TAG = "BujuuPlayerDiag"
 
 private class PlaybackDiagnostics {
     var prepareStartedAtMs: Long = 0L

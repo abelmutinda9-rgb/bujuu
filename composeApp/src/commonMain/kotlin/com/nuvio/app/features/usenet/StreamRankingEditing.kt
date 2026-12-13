@@ -167,8 +167,8 @@ object StreamRankingEditing {
     fun importJson(text: String): StreamRankingProfile {
         require(text.length <= MAX_IMPORT_CHARS) { "The profile is too large" }
         val export = runCatching { json.decodeFromString(RankingExport.serializer(), text.trim()) }
-            .getOrElse { throw IllegalArgumentException("This is not a Nuvio sorting profile") }
-        require(export.format == RankingExport.FORMAT && export.version == 1) { "This is not a Nuvio sorting profile" }
+            .getOrElse { throw IllegalArgumentException("This is not a BUJUU sorting profile") }
+        require(export.format == RankingExport.FORMAT && export.version == 1) { "This is not a BUJUU sorting profile" }
         export.profile.validate()
         return export.profile
     }

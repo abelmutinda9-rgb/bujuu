@@ -56,7 +56,7 @@ internal class AndroidPlayerNowPlayingController(
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "NuvioNowPlayingArtwork").apply { isDaemon = true }
+        Thread(runnable, "BujuuNowPlayingArtwork").apply { isDaemon = true }
     }
     private val artworkGeneration = AtomicInteger(0)
     private val mediaSession = MediaSession(appContext, NOW_PLAYING_TAG).apply {

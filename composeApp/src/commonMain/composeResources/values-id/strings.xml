@@ -433,7 +433,7 @@
     <string name="settings_licenses_attributions_section_app">LISENSI APLIKASI</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; LAYANAN</string>
     <string name="settings_licenses_attributions_section_playback">LISENSI PEMUTARAN</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Kode sumber dan ketentuan lisensi tersedia di repositori proyek.</string>
     <string name="settings_licenses_attributions_nuvio_license">Dilisensikan di bawah GNU General Public License v3.0.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>

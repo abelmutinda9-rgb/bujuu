@@ -42,7 +42,7 @@ object AsrModel {
         SubtitleSyncStatus.modelActions = object : SpeechModelActions {
             override fun download() {
                 val ctx = appContext ?: return
-                Thread({ download(ctx) }, "NuvioAsrModelDownload").apply { isDaemon = true }.start()
+                Thread({ download(ctx) }, "BujuuAsrModelDownload").apply { isDaemon = true }.start()
             }
 
             override fun delete() {

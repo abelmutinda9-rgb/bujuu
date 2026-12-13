@@ -25,7 +25,7 @@ internal abstract class MpvSurfaceView(context: Context, private val vo: String)
     private val mpvInstance = lazy { MPV(context) }
     val mpv by mpvInstance
     protected val mpvDispatcher = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "NuvioLibmpv").apply { isDaemon = true }
+        Thread(runnable, "BujuuLibmpv").apply { isDaemon = true }
     }.asCoroutineDispatcher()
     private val mpvScope = CoroutineScope(SupervisorJob() + mpvDispatcher)
     protected val surfaceReady = CompletableDeferred<Unit>()

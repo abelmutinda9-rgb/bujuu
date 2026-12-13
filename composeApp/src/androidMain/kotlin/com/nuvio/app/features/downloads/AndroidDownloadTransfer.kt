@@ -30,6 +30,21 @@ internal suspend fun transferAndroidDownload(
     client: OkHttpClient = downloadHttpClient,
     onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+): File {
+    // BUJUU: HLS streams are downloaded segment by segment.
+    if (isHlsDownloadUrl(item.sourceUrl)) {
+        return transferHlsDownload(item, directory, client, onHeaders, onProgress)
+    }
+    return transferPlainDownload(item, directory, validator, client, onHeaders, onProgress)
+}
+
+private suspend fun transferPlainDownload(
+    item: DownloadItem,
+    directory: File,
+    validator: String?,
+    client: OkHttpClient,
+    onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
+    onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): File = coroutineScope {
     val activeCall = AtomicReference<Call?>()
     val transfer = async(Dispatchers.IO) {

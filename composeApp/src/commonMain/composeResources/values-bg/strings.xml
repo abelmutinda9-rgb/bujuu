@@ -347,7 +347,7 @@
     <string name="compose_auth_link_code_expired">Срокът на валидност на този код изтече.</string>
     <string name="compose_auth_link_creating_code">Създаване на код…</string>
     <string name="compose_auth_link_failed">Влизането чрез линка се провали. </string>
-    <string name="compose_auth_link_open">Отвори nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Отвори BUJUU</string>
     <string name="compose_auth_link_open_failed">Линкът не може да се отвори.</string>
     <string name="compose_auth_link_sign_in">Влез чрез линк</string>
     <string name="compose_auth_link_signing_in">Влизане…</string>
@@ -612,7 +612,7 @@
     <string name="settings_licenses_attributions_section_app">ЛИЦЕНЗ НА ПРИЛОЖЕНИЕТО</string>
     <string name="settings_licenses_attributions_section_data">ДАННИ И УСЛУГИ</string>
     <string name="settings_licenses_attributions_section_playback">ЛИЦЕНЗ ЗА ВЪЗПРОИЗВЕЖДАНЕ</string>
-    <string name="settings_licenses_attributions_nuvio_title">BUJUU Mobile</string>
+    <string name="settings_licenses_attributions_nuvio_title">NuvioMobile</string>
     <string name="settings_licenses_attributions_nuvio_body">Изходният код и условията на лиценза са достъпни в хранилището на проекта.</string>
     <string name="settings_licenses_attributions_nuvio_license">Лицензиран под GNU General Public License v3.0.</string>
     <string name="settings_licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>

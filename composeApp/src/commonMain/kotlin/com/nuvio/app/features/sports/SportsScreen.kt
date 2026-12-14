@@ -2,6 +2,10 @@
 
 package com.nuvio.app.features.sports
 
+import kotlinx.coroutines.launch
+
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -194,8 +198,25 @@ internal fun SportsMatchCard(match: SportsMatch, modifier: Modifier = Modifier) 
     // Focusable with a visible outline so a TV remote can move through the list.
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val isLive = match.state == SportsMatchState.Live
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // BUJUU: tapping a live match opens the channel carrying it (DaddyLive daily schedule).
+    val watchModifier = if (isLive) {
+        Modifier.clickable(interactionSource = interaction, indication = null) {
+            scope.launch {
+                com.nuvio.app.features.livetv.LiveTvLauncher.playMatch(
+                    home = match.home?.name ?: match.title,
+                    away = match.away?.name ?: match.title,
+                    title = match.title,
+                    nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds(),
+                )
+            }
+        }
+    } else {
+        Modifier
+    }
     Surface(
-        modifier = modifier.fillMaxWidth().focusable(interactionSource = interaction),
+        modifier = modifier.fillMaxWidth().then(watchModifier).focusable(interactionSource = interaction),
         shape = RoundedCornerShape(14.dp),
         border = if (focused) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.onBackground) else null,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -224,6 +245,15 @@ internal fun SportsMatchCard(match: SportsMatch, modifier: Modifier = Modifier) 
             }
             if (match.state == SportsMatchState.Upcoming) {
                 NotifyMeButton(match)
+            }
+            if (isLive) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "▶ Tap to watch live",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }

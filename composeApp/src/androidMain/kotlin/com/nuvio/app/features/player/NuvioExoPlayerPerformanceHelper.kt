@@ -16,7 +16,7 @@ internal object NuvioExoPlayerPerformanceHelper {
     private const val MIN_BUFFER_MB = 25
     private const val MIN_BUFFER_MS = 15_000
     private const val MAX_BUFFER_MS = 45_000
-    private const val BUFFER_FOR_PLAYBACK_MS = 3_000
+    private const val BUFFER_FOR_PLAYBACK_MS = 1_500
     private const val LOCAL_FILE_MIN_BUFFER_MS = 5_000
     private const val LOCAL_FILE_MAX_BUFFER_MS = 15_000
     private const val LOCAL_FILE_TARGET_BUFFER_MB = 48
@@ -99,8 +99,9 @@ internal object NuvioExoPlayerPerformanceHelper {
                 .setBufferDurationsMs(
                     DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                     50_000,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    // BUJUU: start after 1.5 s of video (YouTube-style), resume after 3 s.
+                    1_500,
+                    3_000,
                 )
                 .build()
         }

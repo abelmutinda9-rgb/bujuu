@@ -559,6 +559,13 @@ private fun ExoPlayerSurface(
             .setAudioAttributes(playbackAudioAttributes, false)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
+            // BUJUU: Auto quality starts low (about 700 kbps) so playback begins fast on weak
+            // networks, then climbs as the connection proves faster.
+            .setBandwidthMeter(
+                androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(context)
+                    .setInitialBitrateEstimate(700_000L)
+                    .build()
+            )
 
         val player = if (useLibass) {
             // Set render scale before building the player
@@ -1317,6 +1324,29 @@ private fun ExoPlayerSurface(
 
                 override fun setAudioAmplificationDb(db: Int) {
                     audioAmplificationDb.set(db.coerceIn(AUDIO_AMPLIFICATION_MIN_DB, AUDIO_AMPLIFICATION_MAX_DB))
+                }
+
+                override fun getVideoQualities(): List<Int> =
+                    exoPlayer.currentTracks.groups
+                        .filter { it.type == C.TRACK_TYPE_VIDEO }
+                        .flatMap { group ->
+                            (0 until group.length)
+                                .filter { group.isTrackSupported(it) }
+                                .map { group.getTrackFormat(it).height }
+                        }
+                        .filter { it > 0 }
+                        .distinct()
+                        .sortedDescending()
+
+                override fun setVideoQuality(height: Int?) {
+                    val builder = exoPlayer.trackSelectionParameters.buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    if (height == null) {
+                        builder.clearVideoSizeConstraints()
+                    } else {
+                        builder.setMaxVideoSize(Int.MAX_VALUE, height).setMinVideoSize(0, height)
+                    }
+                    exoPlayer.trackSelectionParameters = builder.build()
                 }
 
                 override fun isCenterMixActive(): Boolean =

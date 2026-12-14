@@ -53,6 +53,7 @@ import nuvio.composeapp.generated.resources.settings_playback_night_mode_off
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_strong
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val AUDIO_DELAY_HOLD_STEP_MS = 50
 private const val AUDIO_DELAY_HOLD_FAST_STEP_MS = 100
@@ -266,7 +267,7 @@ private fun CenterMixSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SubtitleStyleStepper(
-                value = if (currentDb > 0) "+$currentDb dB" else "$currentDb dB",
+                value = "${(audioAmplificationGain(currentDb) * 100).roundToInt()}%",
                 onDecrease = { onLevelChanged(currentDb - 1) },
                 onIncrease = { onLevelChanged(currentDb + 1) },
             )
@@ -347,7 +348,7 @@ private fun AudioAmplificationSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SubtitleStyleStepper(
-                value = if (currentDb > 0) "+$currentDb dB" else "$currentDb dB",
+                value = "${(audioAmplificationGain(currentDb) * 100).roundToInt()}%",
                 onDecrease = { onGainChanged(currentDb - 1) },
                 onIncrease = { onGainChanged(currentDb + 1) },
             )

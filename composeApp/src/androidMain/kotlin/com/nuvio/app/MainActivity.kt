@@ -97,6 +97,12 @@ open class MainActivity : AppCompatActivity() {
         pipRemoteActionReceiver = PipRemoteActionReceiver.register(this)
         SyncClientIdentityStorage.initialize(applicationContext)
         AddonHttpClientProvider.initialize(applicationContext)
+        // BUJUU Live TV: web player with ad blocking, and saved favourites.
+        com.nuvio.app.features.livetv.LiveTvFavorites.store =
+            com.nuvio.app.features.livetv.AndroidLiveTvFavoritesStore(applicationContext)
+        com.nuvio.app.features.livetv.BujuuWebPlayer.open = { urls, title ->
+            com.nuvio.app.features.livetv.BujuuWebPlayerActivity.start(this, urls, title)
+        }
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)

@@ -435,7 +435,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             onSeekBack = { seekBy(-10_000L) },
             onSeekForward = { seekBy(10_000L) },
             onResizeModeClick = { cycleResizeMode() },
-            onSpeedClick = { cyclePlaybackSpeed() },
+            onSpeedClick = {
+                videoQualities = playerController?.getVideoQualities().orEmpty()
+                showQualityModal = true
+                controlsVisible = true
+            },
             onSubtitleClick = {
                 refreshTracks()
                 showSubtitleModal = true
@@ -642,6 +646,28 @@ private fun BoxScope.RenderPlaybackOverlays(
 
 @Composable
 private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
+    BujuuQualityModal(
+        visible = showQualityModal,
+        qualities = videoQualities,
+        selectedHeight = selectedVideoHeight,
+        onQualitySelected = { height ->
+            selectedVideoHeight = height
+            playerController?.setVideoQuality(height)
+            showGestureMessage(height?.let { "${it}p" } ?: "Auto")
+        },
+        speed = playbackSnapshot.playbackSpeed,
+        onSpeedSelected = { speed ->
+            if (!partyBlocksControl()) {
+                partyRateNudge = null
+                playerController?.setPlaybackSpeed(speed)
+                publishPartyPlayback(rate = speed)
+            }
+        },
+        onDismiss = {
+            showQualityModal = false
+            controlsVisible = true
+        },
+    )
     PlayerChaptersPanel(
         visible = showChaptersPanel && chapters.isNotEmpty(),
         chapters = chapters,

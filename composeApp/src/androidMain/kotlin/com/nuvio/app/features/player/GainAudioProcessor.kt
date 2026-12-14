@@ -11,8 +11,9 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 /**
- * Boosts 16-bit and float PCM by the amplification [gainDbProvider] returns, clipping at full
- * scale. It stays active for PCM even at 0 dB, where it only copies, so a new gain applies to the
+ * Boosts 16-bit and float PCM by the amplification [gainDbProvider] returns. BUJUU: instead of
+ * hard clipping, a peak limiter pulls loud parts down smoothly (instant attack, ~150 ms release)
+ * and a soft knee catches what is left, so up to 200% stays clean. It stays active for PCM even at 0 dB, where it only copies, so a new gain applies to the
  * next buffer without reconfiguring the audio sink. Encoded passthrough audio is left alone.
  */
 internal class GainAudioProcessor(
@@ -21,8 +22,28 @@ internal class GainAudioProcessor(
 
     private var appliedDb = AUDIO_AMPLIFICATION_MIN_DB
     private var scale = 1f
+    private var envelope = 0f
+    private var releaseCoefficient = 0.9999f
+
+    private fun limit(sample: Float): Float {
+        val level = kotlin.math.abs(sample)
+        envelope = if (level > envelope) level else envelope * releaseCoefficient
+        val gain = if (envelope > LIMIT_THRESHOLD) LIMIT_THRESHOLD / envelope else 1f
+        return softKnee(sample * gain)
+    }
+
+    private fun softKnee(x: Float): Float {
+        val level = kotlin.math.abs(x)
+        if (level <= KNEE) return x
+        val over = (level - KNEE) / (1f - KNEE)
+        val shaped = KNEE + (1f - KNEE) * kotlin.math.tanh(over)
+        return if (x < 0f) -shaped else shaped
+    }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        val samplesPerSecond = (inputAudioFormat.sampleRate * inputAudioFormat.channelCount).coerceAtLeast(1)
+        releaseCoefficient = kotlin.math.exp(-1.0 / (0.15 * samplesPerSecond)).toFloat()
+        envelope = 0f
         return when (inputAudioFormat.encoding) {
             C.ENCODING_PCM_16BIT,
             C.ENCODING_PCM_FLOAT -> inputAudioFormat
@@ -53,7 +74,8 @@ internal class GainAudioProcessor(
         outputBuffer.order(ByteOrder.nativeOrder())
 
         while (inputBuffer.remaining() >= 2) {
-            val amplified = (inputBuffer.short * scale)
+            val normalized = inputBuffer.short / 32768f
+            val amplified = (limit(normalized * scale) * 32767f)
                 .roundToInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             outputBuffer.putShort(amplified.toShort())
@@ -69,11 +91,16 @@ internal class GainAudioProcessor(
         outputBuffer.order(ByteOrder.nativeOrder())
 
         while (inputBuffer.remaining() >= 4) {
-            outputBuffer.putFloat((inputBuffer.float * scale).coerceIn(-1f, 1f))
+            outputBuffer.putFloat(limit(inputBuffer.float * scale).coerceIn(-1f, 1f))
         }
 
         if (inputBuffer.hasRemaining()) {
             outputBuffer.put(inputBuffer)
         }
+    }
+
+    private companion object {
+        const val LIMIT_THRESHOLD = 0.89f // about -1 dBFS
+        const val KNEE = 0.92f
     }
 }

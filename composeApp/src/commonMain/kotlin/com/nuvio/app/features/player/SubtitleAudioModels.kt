@@ -62,7 +62,8 @@ const val AUDIO_DELAY_MIN_MS = -60_000
 const val AUDIO_DELAY_MAX_MS = 60_000
 const val AUDIO_DELAY_STEP_MS = 25
 const val AUDIO_AMPLIFICATION_MIN_DB = 0
-const val AUDIO_AMPLIFICATION_MAX_DB = 10
+// BUJUU: +6 dB is about 200% volume; a limiter keeps it from distorting.
+const val AUDIO_AMPLIFICATION_MAX_DB = 6
 /** Center channel level in the FFmpeg downmix, relative to the stream's own (or -3 dB). */
 const val CENTER_MIX_LEVEL_MIN_DB = -10
 const val CENTER_MIX_LEVEL_MAX_DB = 30

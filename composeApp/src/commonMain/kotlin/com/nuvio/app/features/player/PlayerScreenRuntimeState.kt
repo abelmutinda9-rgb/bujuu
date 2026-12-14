@@ -255,13 +255,16 @@ internal class PlayerScreenRuntime(
     var usenetFallbackJob: Job? = null
 
     var showAudioModal by mutableStateOf(false)
+    var showQualityModal by mutableStateOf(false)
+    var videoQualities by mutableStateOf<List<Int>>(emptyList())
+    var selectedVideoHeight by mutableStateOf<Int?>(null)
     var showSubtitleModal by mutableStateOf(false)
     var showVideoSettingsModal by mutableStateOf(false)
     var showStreamInfo by mutableStateOf(false)
     var showPartyPanel by mutableStateOf(false)
     var showPartyChat by mutableStateOf(false)
     val isPanelOpen: Boolean
-        get() = showAudioModal || showSubtitleModal || showVideoSettingsModal || showStreamInfo ||
+        get() = showAudioModal || showQualityModal || showSubtitleModal || showVideoSettingsModal || showStreamInfo ||
             showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)

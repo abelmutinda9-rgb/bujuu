@@ -1,6 +1,10 @@
 package com.nuvio.app
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,6 +120,19 @@ internal fun AppTabHost(
     ) { tab ->
         when (tab) {
             AppScreenTab.Home -> {
+                // BUJUU: Search lives on Home now that the third tab is Live TV.
+                var showSearch by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                com.nuvio.app.core.ui.PlatformBackHandler(enabled = showSearch, onBack = { showSearch = false })
+                if (showSearch) {
+                    SearchScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        listState = state.searchListState,
+                        onPosterClick = actions.onPosterClick,
+                        onPosterLongClick = actions.onPosterLongClick,
+                        searchFocusRequestCount = state.searchFocusRequestCount + 1,
+                        scrollToTopRequests = requests.searchScrollToTopRequests,
+                    )
+                } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 key(state.homeContentGeneration) {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
@@ -131,17 +148,16 @@ internal fun AppTabHost(
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                     )
                 }
+                    BujuuHomeSearchButton(
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd),
+                        onClick = { showSearch = true },
+                    )
+                }
             }
 
             AppScreenTab.Search -> {
-                SearchScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    listState = state.searchListState,
-                    onPosterClick = actions.onPosterClick,
-                    onPosterLongClick = actions.onPosterLongClick,
-                    searchFocusRequestCount = state.searchFocusRequestCount,
-                    scrollToTopRequests = requests.searchScrollToTopRequests,
-                )
+                // BUJUU: this tab slot shows Live TV.
+                com.nuvio.app.features.livetv.LiveTvScreen(modifier = Modifier.fillMaxSize())
             }
 
             AppScreenTab.Library -> {
@@ -163,3 +179,23 @@ internal fun AppTabHost(
 
 internal fun ContinueWatchingItem.isCloudLibraryContinueWatchingItem(): Boolean =
     parentMetaType.equals(CloudLibraryContentType, ignoreCase = true)
+
+
+/** BUJUU: round search button over the top-right corner of Home. */
+@Composable
+private fun BujuuHomeSearchButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier
+            .androidx_statusBarsPaddingCompat()
+            .padding(top = 8.dp, end = 12.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = androidx.compose.material.icons.Icons.Filled.Search,
+            contentDescription = "Search",
+        )
+    }
+}
+
+private fun Modifier.androidx_statusBarsPaddingCompat(): Modifier =
+    this.then(Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars))

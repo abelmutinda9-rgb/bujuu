@@ -360,6 +360,20 @@ object StreamsRepository {
                     }
                 }
 
+                // BUJUU: a fast English source for the right title starts playback at once.
+                if (!timeoutElapsed) {
+                    val fastEvaluation = evaluateAutoPlay()
+                    val pick = fastEvaluation.stream
+                    if (
+                        pick != null &&
+                        BujuuSourcePreference.isFastTier(pick) &&
+                        BujuuSourcePreference.matchesExpected(pick)
+                    ) {
+                        settleAutoPlay(fastEvaluation)
+                        return
+                    }
+                }
+
                 val earlyEvaluation = when {
                     timeoutElapsed -> evaluateAutoPlay()
                     persistedBingeGroup != null -> evaluateAutoPlay(bingeGroupOnly = true)

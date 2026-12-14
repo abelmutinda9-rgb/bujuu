@@ -137,7 +137,7 @@ object StreamAutoPlaySelector {
         }
         val matchingStreams = when (mode) {
             StreamAutoPlayMode.MANUAL -> emptyList()
-            StreamAutoPlayMode.FIRST_STREAM -> BujuuSourcePreference.order(candidateStreams)
+            StreamAutoPlayMode.FIRST_STREAM -> BujuuSourcePreference.autoPlayCandidates(candidateStreams)
             StreamAutoPlayMode.REGEX_MATCH -> {
                 val pattern = regexPattern.trim()
 

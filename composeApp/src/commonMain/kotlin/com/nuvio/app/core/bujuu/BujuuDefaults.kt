@@ -25,8 +25,28 @@ object BujuuDefaults {
     private const val PLUGIN_REPO_URL =
         "https://raw.githubusercontent.com/NuvioPlugin/All-in-One-Nuvio/main/manifest.json"
 
-    /** Torrent sources stay off until they can be ordered as the last resort. */
-    private val disabledScraperIds = setOf("torrentio")
+    /**
+     * Sources turned off after testing (Dec 2026): Torrentio (magnets only), MovieBox (returns the
+     * same 22-second ad for every title), TopCartoons (unrelated cartoons), UHDMovies (web pages,
+     * not video), MovieBlast, DesiFlix, Dahmermovies and VidRock (dead, blocked or wrong language).
+     */
+    private val disabledScraperIds = setOf(
+        "torrentio",
+        "moviebox",
+        "topcartoons",
+        "uhdmovies",
+        "movieblast",
+        "desiflix",
+        "dahmermovies",
+        "dahmermovies-tv",
+        "vidrock",
+    )
+
+    private fun applyDisabledSources() {
+        PluginRepository.uiState.value.scrapers
+            .filter { s -> s.enabled && disabledScraperIds.any { s.id.endsWith(":$it", ignoreCase = true) || s.id.equals(it, ignoreCase = true) } }
+            .forEach { PluginRepository.toggleScraper(it.id, false) }
+    }
 
     private var seeded = false
 
@@ -46,14 +66,12 @@ object BujuuDefaults {
                 PluginRepository.initialize()
                 if (PluginRepository.uiState.value.repositories.isEmpty()) {
                     val result = PluginRepository.addRepository(PLUGIN_REPO_URL)
-                    if (result is AddPluginRepositoryResult.Success) {
-                        val scrapers = PluginRepository.uiState.value.scrapers
-                        scrapers.filter { s -> disabledScraperIds.any { s.id.endsWith(":$it", ignoreCase = true) } }
-                            .forEach { PluginRepository.toggleScraper(it.id, false) }
-                    } else {
+                    if (result !is AddPluginRepositoryResult.Success) {
                         complete = false
                     }
                 }
+                // Applied on every launch so phones that installed an older BUJUU also lose them.
+                applyDisabledSources()
             }.onFailure { complete = false }
         }
         seeded = complete

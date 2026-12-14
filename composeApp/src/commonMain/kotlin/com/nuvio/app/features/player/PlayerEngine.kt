@@ -54,6 +54,12 @@ interface PlayerEngineController {
     suspend fun getMediaInfo(): PlayerMediaInfo = PlayerMediaInfo()
     /** The loaded file's chapters, unsorted; empty when the engine cannot read them. */
     suspend fun getChapters(): List<PlayerChapter> = emptyList()
+
+    /** BUJUU: video heights the stream offers (for example 1080, 720, 480, 360), highest first. */
+    fun getVideoQualities(): List<Int> = emptyList()
+
+    /** BUJUU: null is Auto (starts low and adapts to the network); a height locks to that quality. */
+    fun setVideoQuality(height: Int?) {}
 }
 
 internal fun sanitizePlaybackHeaders(headers: Map<String, String>?): Map<String, String> {

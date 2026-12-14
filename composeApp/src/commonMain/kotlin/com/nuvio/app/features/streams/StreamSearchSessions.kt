@@ -280,16 +280,23 @@ private fun CoroutineScope.launchStreamSearchTasks(
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
             launch {
-                val completion = PluginRepository.executeScraper(
-                    scraper = scraper,
-                    tmdbId = pluginContentId(
-                        videoId = targets.videoId,
-                        season = targets.season,
-                        episode = targets.episode,
-                    ),
-                    mediaType = targets.type,
-                    season = targets.season,
-                    episode = targets.episode,
+                // BUJUU: a slow source can't hold up the rest; it gets 15 seconds.
+                val completion = (
+                    kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                        PluginRepository.executeScraper(
+                            scraper = scraper,
+                            tmdbId = pluginContentId(
+                                videoId = targets.videoId,
+                                season = targets.season,
+                                episode = targets.episode,
+                            ),
+                            mediaType = targets.type,
+                            season = targets.season,
+                            episode = targets.episode,
+                        )
+                    } ?: Result.failure<List<com.nuvio.app.features.plugins.PluginRuntimeResult>>(
+                        IllegalStateException("Timed out"),
+                    )
                 ).fold(
                     onSuccess = { results ->
                         StreamLoadCompletion.PluginScraper(

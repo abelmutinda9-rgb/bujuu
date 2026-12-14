@@ -94,6 +94,20 @@ internal fun StreamDestination(
         return
     }
     val pauseDescription = launch.pauseDescription
+    // BUJUU: remember what was tapped so results for a different movie are skipped.
+    remember(route.launchId) {
+        val meta = MetaDetailsRepository.peek(
+            type = launch.parentMetaType ?: launch.type,
+            id = launch.parentMetaId ?: launch.videoId,
+        )
+        val year = if (launch.type == "movie") {
+            meta?.releaseInfo?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() }
+        } else {
+            null
+        }
+        com.nuvio.app.features.streams.BujuuSourcePreference.setExpected(meta?.name ?: launch.title, year)
+        true
+    }
     val streamRouteScope = rememberCoroutineScope()
     var autoPlayNavigationStarted by remember(route.launchId) { mutableStateOf(false) }
     var resolvingDebridStream by rememberSaveable(route.launchId) { mutableStateOf(false) }

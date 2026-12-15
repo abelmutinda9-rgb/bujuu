@@ -57,6 +57,7 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.sports.BujuuLivePlayer
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 private const val COUNTRY_ALL = "ALL"
@@ -77,7 +78,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
 
     LaunchedEffect(country) {
         loading = true
-        channels = if (country == COUNTRY_ALL) LiveTvRepository.allChannels() else LiveTvRepository.channelsFor(country)
+        channels = LiveTvRepository.channelsWithMz(if (country == COUNTRY_ALL) null else country)
         loading = false
     }
 
@@ -264,6 +265,13 @@ private fun ChannelCard(
 /** Starts a channel: DaddyLive in the ad-blocked web player, free channels in the BUJUU player. */
 object LiveTvLauncher {
     suspend fun play(channel: LiveChannel) {
+        val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
+        val raw = channel.mzRaw
+        if (engine != null && raw != null) {
+            val fallback = channel.daddyId?.let { runCatching { LiveTvRepository.daddyPlayerUrls(it) }.getOrNull() }.orEmpty()
+            engine.openLive(channel.name, com.nuvio.app.features.mzkit.BujuuMz.LIVE_CHANNEL, raw, fallback)
+            return
+        }
         val daddyId = channel.daddyId
         if (daddyId != null) {
             val open = BujuuWebPlayer.open
@@ -297,14 +305,25 @@ object LiveTvLauncher {
 
     /** Live match → the channel carrying it from the daily schedule; "No stream for this match" otherwise. */
     suspend fun playMatch(home: String, away: String, title: String, nowMs: Long) {
-        val events = runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList())
+        val (mzMatches, events) = kotlinx.coroutines.coroutineScope {
+            val mz = async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
+            val daddy = async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
+            mz.await() to daddy.await()
+        }
         val event = LiveTvRepository.findEvent(events, home, away)
+        val daddyUrls = event?.channels.orEmpty().take(4).flatMap { (id, _) -> LiveTvRepository.daddyPlayerUrls(id).take(2) }
+        // mz-kit: every live source carrying this match (DaddyLive, SS99, PPV...) raced; DaddyLive web player as backup.
+        val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
+        val mzMatch = com.nuvio.app.features.mzkit.BujuuMzSports.find(mzMatches, home, away, title)
+        if (engine != null && mzMatch != null) {
+            engine.openLive(title, com.nuvio.app.features.mzkit.BujuuMz.LIVE_MATCH, mzMatch.raw, daddyUrls)
+            return
+        }
         val open = BujuuWebPlayer.open
         if (event == null || open == null) {
             NuvioToastController.show("No stream for this match")
             return
         }
-        val urls = event.channels.take(4).flatMap { (id, _) -> LiveTvRepository.daddyPlayerUrls(id).take(2) }
-        open(urls, title)
+        open(daddyUrls, title)
     }
 }

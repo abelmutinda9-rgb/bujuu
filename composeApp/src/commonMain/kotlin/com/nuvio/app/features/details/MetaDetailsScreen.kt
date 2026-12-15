@@ -344,6 +344,12 @@ fun MetaDetailsScreen(
         displayedMeta != null &&
         displayedMeta.type.lowercase().let { it == "movie" || it == "series" || it == "show" || it == "tv" }
 
+    // BUJUU: start mz-kit's source race as soon as the title page opens, so Play starts fast.
+    LaunchedEffect(displayedMeta?.id) {
+        val meta = displayedMeta ?: return@LaunchedEffect
+        com.nuvio.app.features.mzkit.BujuuMzStreams.prefetch(meta.type, meta.id, meta.name, meta.releaseInfo)
+    }
+
     LaunchedEffect(displayedMeta?.id) {
         deferredMetaWorkAllowed = false
         if (displayedMeta != null) {

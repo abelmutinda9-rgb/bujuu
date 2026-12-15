@@ -520,6 +520,9 @@ kotlin {
                 implementation(libs.androidx.media3.exoplayer.rtsp)
                 implementation(libs.androidx.media3.datasource)
                 implementation(libs.androidx.media3.datasource.okhttp)
+                // BUJUU × mz-kit: live player UI and the engine's manifest signature check.
+                implementation(libs.androidx.media3.ui)
+                implementation("net.i2p.crypto:eddsa:0.3.0")
                 implementation(libs.androidx.media3.decoder)
                 implementation(libs.androidx.media3.session)
                 implementation(libs.androidx.media3.common)

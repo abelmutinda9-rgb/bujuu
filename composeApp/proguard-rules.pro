@@ -66,3 +66,9 @@
 # Audio Sync speech recognition uses JNI to read configuration fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
+
+# BUJUU × mz-kit: JavaScript bridge and signature check.
+-keepclassmembers class dev.mzkit.** { @android.webkit.JavascriptInterface <methods>; }
+-keep class dev.mzkit.** { *; }
+-keep class net.i2p.crypto.eddsa.** { *; }
+-dontwarn sun.security.x509.**

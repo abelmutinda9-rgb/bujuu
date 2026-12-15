@@ -177,7 +177,12 @@ object StreamsRepository {
         }
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
-        val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+        // BUJUU: mz-kit's on-phone source race is listed first and may start playback on its own.
+        val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh) +
+            listOfNotNull(
+                if (isNativeServerRequest) null
+                else com.nuvio.app.features.mzkit.BujuuMzStreams.source(type, videoId, season, episode),
+            )
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
@@ -578,6 +583,7 @@ object StreamsRepository {
     }
 
     fun skipAutoPlayStream(stream: StreamItem): Boolean {
+        com.nuvio.app.features.mzkit.BujuuMzStreams.reportBroken(stream)
         var hasNext = false
         _uiState.update { current ->
             val failedIndex = current.autoPlayCandidates.indexOf(stream)

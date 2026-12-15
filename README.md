@@ -12,5 +12,7 @@ pick the latest green run and download the `BUJUU-apk` artifact.
 
 BUJUU is a modified version of [NuvioMobile](https://github.com/NuvioMedia/NuvioMobile)
 by NuvioMedia, licensed under the GNU General Public License v3.0.
+It also bundles the [mz-kit](https://github.com/abelmutinda9-rgb/mz-kit) source engine (GPL-3.0)
+for movies, TV, anime, Live TV and live sports.
 BUJUU is distributed under the same license; see [LICENSE](LICENSE).
 The full source code of this modified version is in this repository.

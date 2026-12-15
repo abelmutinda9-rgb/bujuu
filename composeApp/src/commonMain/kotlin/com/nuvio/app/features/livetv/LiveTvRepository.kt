@@ -15,6 +15,8 @@ enum class LiveCategory(val label: String) {
     Movies("Movies"),
     Kids("Kids"),
     Music("Music"),
+    Documentary("Documentary"),
+    Religion("Religion"),
     Entertainment("Entertainment"),
 }
 
@@ -28,6 +30,9 @@ data class LiveChannel(
     val category: LiveCategory,
     val daddyId: String? = null,
     val streamUrl: String? = null,
+    /** mz-kit channel (merged across MovieBox Live, DaddyLive, HUHU, SS99, PPV); raced on play. */
+    val mzRaw: String? = null,
+    val sourceCount: Int = 1,
 )
 
 data class LiveCountry(val code: String, val name: String, val flag: String)
@@ -256,6 +261,58 @@ object LiveTvRepository {
 
     /** Every DaddyLive channel, for the "All countries" chip. */
     suspend fun allChannels(): List<LiveChannel> = daddyChannels()
+
+    // ---------------------------------------------------------------- mz-kit + BUJUU sources together
+
+    private fun mzCategory(value: String): LiveCategory = when (value.lowercase()) {
+        "sports" -> LiveCategory.Sports
+        "news" -> LiveCategory.News
+        "movies" -> LiveCategory.Movies
+        "kids" -> LiveCategory.Kids
+        "music" -> LiveCategory.Music
+        "documentary" -> LiveCategory.Documentary
+        "religion" -> LiveCategory.Religion
+        else -> LiveCategory.Entertainment
+    }
+
+    private fun fromMz(c: com.nuvio.app.features.mzkit.MzChannelInfo) = LiveChannel(
+        key = "mz:${c.key}",
+        name = c.name,
+        logo = c.logo,
+        country = c.country,
+        category = mzCategory(c.category),
+        daddyId = c.daddyId,
+        mzRaw = c.raw,
+        sourceCount = c.sourceCount,
+    )
+
+    private fun nameKey(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "")
+
+    /**
+     * mz-kit's merged channels first (every live source raced on play), then BUJUU's own
+     * DaddyLive list and iptv-org country playlists for anything mz-kit doesn't carry.
+     * [code] null means every country.
+     */
+    suspend fun channelsWithMz(code: String?): List<LiveChannel> = coroutineScope {
+        val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
+        val mz = async {
+            if (engine == null) emptyList()
+            else runCatching {
+                val primary = engine.channels(code)
+                // Pan-African channels for African countries, like BUJUU's own list.
+                val extra = if (code != null && isAfrican(code)) {
+                    engine.channels(null).filter { it.country == null && it.name.contains("africa", ignoreCase = true) }
+                } else {
+                    emptyList()
+                }
+                (primary + extra).map(::fromMz)
+            }.getOrDefault(emptyList())
+        }
+        val own = async { runCatching { if (code == null) allChannels() else channelsFor(code) }.getOrDefault(emptyList()) }
+        val mzList = mz.await()
+        val seen = mzList.mapTo(mutableSetOf()) { nameKey(it.name) }
+        (mzList + own.await().filter { seen.add(nameKey(it.name)) }).distinctBy { it.key }
+    }
 
     // ---------------------------------------------------------------- Daily schedule
 

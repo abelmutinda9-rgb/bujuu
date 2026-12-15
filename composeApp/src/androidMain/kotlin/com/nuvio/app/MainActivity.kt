@@ -103,6 +103,11 @@ open class MainActivity : AppCompatActivity() {
         com.nuvio.app.features.livetv.BujuuWebPlayer.open = { urls, title ->
             com.nuvio.app.features.livetv.BujuuWebPlayerActivity.start(this, urls, title)
         }
+        // BUJUU × mz-kit: on-phone source engine for movies, TV, anime, Live TV and sports.
+        if (com.nuvio.app.features.mzkit.BujuuMz.engine == null) {
+            com.nuvio.app.features.mzkit.BujuuMz.engine =
+                com.nuvio.app.features.mzkit.AndroidBujuuMzEngine(applicationContext).also { it.warmUp() }
+        }
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)

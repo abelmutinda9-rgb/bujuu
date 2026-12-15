@@ -27,12 +27,16 @@ object BujuuSourcePreference {
     @kotlin.concurrent.Volatile
     private var expected: Expected? = null
 
+    fun expectedSnapshot(): Expected? = expected
+
     fun setExpected(title: String?, year: Int?) {
         expected = title?.takeIf { it.isNotBlank() }?.let { Expected(it, year) }
     }
 
     /** Tier 1: fast, English, asked together and allowed to start playback straight away. */
     val fastTier = listOf(
+        // mz-kit's on-phone race (all its sources at once, links already checked).
+        "bujuufast",
         "vidlink", "vidsrc", "vidfast", "videasy", "vidlove", "vixsrc", "castle", "cinemacity",
     )
 

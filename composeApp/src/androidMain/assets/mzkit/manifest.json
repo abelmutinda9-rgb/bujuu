@@ -1,0 +1,406 @@
+{
+  "schema": 2,
+  "api": 2,
+  "release": 1,
+  "name": "Core",
+  "updated": "2026-12-15T01:08:00.343Z",
+  "minAppBuild": 5,
+  "prelude": {
+    "file": "prelude.js",
+    "sha256": "8023f8902a9dad8c782f19e012596961473230b09dca931e656b63a4f92c9a43",
+    "version": 12
+  },
+  "race": {
+    "providerTimeoutMs": 6000,
+    "graceAfterFirstMs": 2500,
+    "hardDeadlineMs": 9000,
+    "validateTimeoutMs": 3500,
+    "cacheMinutes": 180
+  },
+  "config": {},
+  "plugins": [
+    {
+      "id": "moviebox",
+      "name": "MovieBox",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 100,
+      "wave": 1,
+      "version": 3,
+      "sha256": "c8f991abdb562a3614585fbed30e5294e90d8d805af157a73298b64f09132ca7",
+      "file": "plugins/moviebox.js",
+      "bytes": 10870
+    },
+    {
+      "id": "vidrock",
+      "name": "VidRock",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 90,
+      "wave": 1,
+      "version": 1,
+      "sha256": "dad11b0df2b5fedd2a307ec8deeba514b42f50d8d8a0d030d9e001faea9fdf7f",
+      "file": "plugins/vidrock.js",
+      "bytes": 3719
+    },
+    {
+      "id": "framex",
+      "name": "FrameX",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 88,
+      "wave": 1,
+      "version": 1,
+      "sha256": "9e92e0f90bcc6d52cb2c3bbfde9b9e0e269fdb7a2741c95bf152c13841943297",
+      "file": "plugins/framex.js",
+      "bytes": 1267
+    },
+    {
+      "id": "vidlink",
+      "name": "VidLink",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 85,
+      "wave": 1,
+      "needs": [
+        "wasm"
+      ],
+      "version": 1,
+      "sha256": "4ce518a1aae152605c7bd16c24aac3eb057f68a5f3f9a073332c4b4f5162a723",
+      "file": "plugins/vidlink.js",
+      "bytes": 4053
+    },
+    {
+      "id": "vidzee",
+      "name": "VidZee",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 80,
+      "wave": 1,
+      "version": 1,
+      "sha256": "7afa036a839dafcacf0567aa011c8f57b5ce11a25cf349d5aac9c82084709c05",
+      "file": "plugins/vidzee.js",
+      "bytes": 2519
+    },
+    {
+      "id": "autoembed",
+      "name": "AutoEmbed",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 78,
+      "wave": 1,
+      "needs": [
+        "wasm"
+      ],
+      "version": 1,
+      "sha256": "4d839981f57a39c590ebf7162cb5c1ac9462d7c9d9b51167dc93f987fee62ddf",
+      "file": "plugins/autoembed.js",
+      "bytes": 3206
+    },
+    {
+      "id": "vidsrc",
+      "name": "VidSrc",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 76,
+      "wave": 1,
+      "needs": [
+        "wasm"
+      ],
+      "version": 1,
+      "sha256": "48e4ab5117950ca54de19bd1b935e9220653e4047ae4fe7a084d2bba4ad666c2",
+      "file": "plugins/vidsrc.js",
+      "bytes": 2920
+    },
+    {
+      "id": "purstream",
+      "name": "PurStream",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 70,
+      "wave": 2,
+      "version": 1,
+      "sha256": "dc65bea35cd52917053285d96c5b262d56fb2979170f2443562a765710787b66",
+      "file": "plugins/purstream.js",
+      "bytes": 7045
+    },
+    {
+      "id": "vidprime",
+      "name": "VidPrime",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 65,
+      "wave": 2,
+      "version": 1,
+      "sha256": "3fe5a10db57634c454bbe8005398d3c400d7edc51d46547b40b6e1ecd386e5cd",
+      "file": "plugins/vidprime.js",
+      "bytes": 1162
+    },
+    {
+      "id": "xpass",
+      "name": "XPass",
+      "kinds": [
+        "movie",
+        "tv"
+      ],
+      "enabled": true,
+      "priority": 60,
+      "wave": 2,
+      "version": 1,
+      "sha256": "f129cbd95124306dfced6ba8054f8da42701896f6d33a89b79a6ba77da0b12dd",
+      "file": "plugins/xpass.js",
+      "bytes": 4400
+    },
+    {
+      "id": "kickassanime",
+      "name": "KickAssAnime",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 90,
+      "wave": 1,
+      "version": 2,
+      "sha256": "e991faf830ecb77cddf6ef7b26b13f47e5cfa3a0e93b18662830de8bc6181e09",
+      "file": "plugins/kickassanime.js",
+      "bytes": 21043
+    },
+    {
+      "id": "animeheaven",
+      "name": "AnimeHeaven",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 85,
+      "wave": 1,
+      "version": 2,
+      "sha256": "562d56c0d7c27f37a09d1eaf2f8f8363b4904a0dd43890bfe0c73e8cae544029",
+      "file": "plugins/animeheaven.js",
+      "bytes": 26582
+    },
+    {
+      "id": "daddylive",
+      "name": "DaddyLive",
+      "kinds": [
+        "live"
+      ],
+      "enabled": true,
+      "priority": 90,
+      "wave": 1,
+      "version": 3,
+      "sha256": "d1b02372b5aceb5806fe7749390dde486435d4ab766d3864b43fbe330ad294ee",
+      "file": "plugins/daddylive.js",
+      "bytes": 19052
+    },
+    {
+      "id": "huhu",
+      "name": "HUHU",
+      "kinds": [
+        "live"
+      ],
+      "enabled": true,
+      "priority": 80,
+      "wave": 1,
+      "version": 2,
+      "sha256": "19d404b2998a22696538a6799b773f1151efd4c506f2c7549ba6a72a1ebf0cd8",
+      "file": "plugins/huhu.js",
+      "bytes": 3806
+    },
+    {
+      "id": "ss99",
+      "name": "StreamSports99",
+      "kinds": [
+        "live"
+      ],
+      "enabled": true,
+      "priority": 75,
+      "wave": 1,
+      "version": 2,
+      "sha256": "f87f39c50cee69385ed3f48af6234bcb317110496cdcd0a2907486e0c26edb77",
+      "file": "plugins/ss99.js",
+      "bytes": 3650
+    },
+    {
+      "id": "ppv",
+      "name": "PPV",
+      "kinds": [
+        "live"
+      ],
+      "enabled": true,
+      "priority": 70,
+      "wave": 1,
+      "needs": [
+        "browser"
+      ],
+      "version": 2,
+      "sha256": "55aa67fe2e101b90f251ddd5feff39e2dac39d447a77503899f2431e9767de50",
+      "file": "plugins/ppv.js",
+      "bytes": 4037
+    },
+    {
+      "id": "animeonsen",
+      "name": "AnimeOnsen",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 88,
+      "wave": 1,
+      "version": 4,
+      "sha256": "26be5f64900172e429af85611b81fd77e6f3fb22ecf04f6b61eaa01f60364515",
+      "file": "plugins/animeonsen.js",
+      "bytes": 3796
+    },
+    {
+      "id": "anikoto",
+      "name": "Anikoto",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 84,
+      "wave": 1,
+      "version": 4,
+      "sha256": "97b5ad26b0b85cc2968968d781458b5bd85a5d6af81ffcce2d14e9ef593f0645",
+      "file": "plugins/anikoto.js",
+      "bytes": 7083
+    },
+    {
+      "id": "animepahe",
+      "name": "AnimePahe",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 80,
+      "wave": 1,
+      "version": 4,
+      "sha256": "e294f795ae29dc1dfc9d1f0f3e0a696ce31939f79c4dc7038dd46a8c1d569111",
+      "file": "plugins/animepahe.js",
+      "bytes": 3947
+    },
+    {
+      "id": "gojo",
+      "name": "Gojo",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 78,
+      "wave": 1,
+      "version": 4,
+      "sha256": "c612b4699ade2998bdb7a7ab895ed1a2a14d7bf3dc55acb3c6eadf40973b40d1",
+      "file": "plugins/gojo.js",
+      "bytes": 3124
+    },
+    {
+      "id": "anizone",
+      "name": "AniZone",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 76,
+      "wave": 1,
+      "version": 4,
+      "sha256": "848501261400fdb1cd00b18a73a4917d1d88574673d43d3a78a2fcadc2e53ddd",
+      "file": "plugins/anizone.js",
+      "bytes": 3459
+    },
+    {
+      "id": "reanime",
+      "name": "ReAnime",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 74,
+      "wave": 1,
+      "version": 4,
+      "sha256": "cc648da7275018580cf82a3fbdaa707b2e209fdeacbf811a19266b2b189e426e",
+      "file": "plugins/reanime.js",
+      "bytes": 5115
+    },
+    {
+      "id": "animegg",
+      "name": "AnimeGG",
+      "kinds": [
+        "anime"
+      ],
+      "enabled": true,
+      "priority": 70,
+      "wave": 1,
+      "version": 4,
+      "sha256": "fe50ad00dec618c6ce4919b5a90074d16e2fd53b83f64bc9292d588b9f1cda1b",
+      "file": "plugins/animegg.js",
+      "bytes": 3455
+    },
+    {
+      "id": "moviebox-live",
+      "name": "MovieBox Live",
+      "kinds": [
+        "live"
+      ],
+      "enabled": true,
+      "priority": 85,
+      "wave": 1,
+      "version": 2,
+      "sha256": "3288ed4c032f762012337a12186c706506cc942534a98a66db5b82893fb4356f",
+      "file": "plugins/moviebox-live.js",
+      "bytes": 5627
+    },
+    {
+      "id": "espn",
+      "name": "ESPN scores",
+      "kinds": [
+        "scores"
+      ],
+      "enabled": true,
+      "priority": 50,
+      "wave": 1,
+      "version": 1,
+      "sha256": "9af0fa15cc54c5c9b5e133f30ae8035294d47556ddb95572fe6924dedfdf6a66",
+      "file": "plugins/espn.js",
+      "bytes": 1625
+    }
+  ],
+  "bundle": {
+    "file": "core.js",
+    "sha256": "8a315803e58477ee443e2d8bd7d034e8c9e9506d2093ff619b524e4e2b8ba55b",
+    "bytes": 1166799
+  },
+  "revoked": [],
+  "signature": {
+    "alg": "ed25519",
+    "file": "manifest.sig",
+    "key": "2v0VdYTXJjBwAorX8+/bbdiUCKZ9eb14q+aGNmcY2Tw="
+  }
+}

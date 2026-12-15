@@ -149,6 +149,10 @@ internal fun SportsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        item(key = "mz-live") {
+            MzLiveStreamsRow(query)
+        }
+
         item(key = "channels") {
             SportsChannelsRow(
                 channels.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) },

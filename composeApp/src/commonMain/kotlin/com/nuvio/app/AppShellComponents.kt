@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.unit.dp
@@ -200,4 +201,4 @@ private fun BujuuHomeSearchButton(modifier: Modifier = Modifier, onClick: () -> 
 }
 
 private fun Modifier.androidx_statusBarsPaddingCompat(): Modifier =
-    this.then(Modifier.windowInsetsPadding(WindowInsets.statusBars))
+    this.statusBarsPadding()

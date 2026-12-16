@@ -23,8 +23,9 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
     fun warmUp() {
         scope.launch {
             runCatching {
-                kit.setProfile("mozzatv")
                 kit.start()
+                kit.setProfile("mozzatv")
+                kit.update()
             }
         }
     }

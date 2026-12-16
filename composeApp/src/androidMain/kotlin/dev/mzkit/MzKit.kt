@@ -153,6 +153,16 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
     suspend fun scores(): JSONArray = js("MZ.scores", JSONArray(), 30_000) as? JSONArray ?: JSONArray()
 
     /** Switch a source on/off for this user (null = back to the remote default). */
+    
+    /** Active profile name, e.g. "mozzatv". Configured into MZ at boot and runtime. */
+    @Volatile var activeProfile: String? = "mozzatv"
+
+    /** Switch the active app profile (e.g. "mozzatv" for Kenyan sources and clean stream blocks). */
+    suspend fun setProfile(profile: String) {
+        activeProfile = profile
+        js("MZ.setProfile", JSONArray().put(profile), 5_000)
+    }
+
     suspend fun setSourceEnabled(id: String, on: Boolean?) { js("MZ.setSourceEnabled", JSONArray().put(id).put(on ?: JSONObject.NULL), 5_000) }
 
     /** Tell the engine a link played or broke, so it learns which sources work on this phone. */
@@ -243,6 +253,7 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
             <script src="${HOST}core.js"></script>
             <script>
               MZ.configure(JSON.parse($manifestJson));
+              try { MZ.setProfile("mozzatv"); } catch (e) {}
               window.__mzCall = function (id, fn, args) {
                 Promise.resolve().then(function () { return fn.apply(null, JSON.parse(args)); })
                   .then(function (v) { CoreAndroid.done(id, JSON.stringify({ ok: true, value: v === undefined ? null : v })); },

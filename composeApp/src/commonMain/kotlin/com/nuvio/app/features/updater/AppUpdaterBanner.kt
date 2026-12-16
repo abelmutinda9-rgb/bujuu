@@ -1,5 +1,17 @@
 package com.nuvio.app.features.updater
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
+import com.nuvio.app.core.ui.PlatformBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -99,45 +111,18 @@ fun AppUpdaterHost(
     }
 
     val update = state.update
-    val showBanner = state.showDialog && update != null
+    val isMandatory = update != null && (state.isUpdateAvailable || state.downloadedApkPath != null || state.isDownloading)
 
-    Column(modifier = modifier) {
-        AnimatedVisibility(
-            visible = showBanner,
-            enter = expandVertically(
-                expandFrom = Alignment.Top,
-                animationSpec = tween(durationMillis = 300),
-            ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-            exit = shrinkVertically(
-                shrinkTowards = Alignment.Top,
-                animationSpec = tween(durationMillis = 240),
-            ) + fadeOut(animationSpec = tween(durationMillis = 150)),
-        ) {
-            update?.let { availableUpdate ->
-                AppUpdateBanner(
-                    state = state,
-                    update = availableUpdate,
-                    onDownload = controller::downloadUpdate,
-                    onInstall = controller::installDownloadedUpdate,
-                    onShowReleaseNotes = { showReleaseNotes = true },
-                    onDismiss = controller::dismissDialog,
-                )
-            }
-        }
+    Box(modifier = modifier.fillMaxSize()) {
+        content()
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .then(
-                    if (showBanner) {
-                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            content()
+        if (isMandatory) {
+            MandatoryUpdateGate(
+                state = state,
+                update = update,
+                onDownload = controller::downloadUpdate,
+                onInstall = controller::installDownloadedUpdate,
+            )
         }
     }
 

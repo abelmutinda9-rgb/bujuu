@@ -469,7 +469,31 @@ object LiveTvLauncher {
                 contentType = "tv",
                 videoId = "bujuu-live:${url.hashCode()}",
                 parentMetaId = "bujuu-live:${channel.key}",
+                parentMetaType = "tv",
             ),
         )
     }
+    /** Live match -> the channel carrying it from the daily schedule; "No stream for this match" otherwise. */
+    suspend fun playMatch(home: String, away: String, title: String, nowMs: Long) {
+        val (mzMatches, events) = kotlinx.coroutines.coroutineScope {
+            val mz = kotlinx.coroutines.async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
+            val daddy = kotlinx.coroutines.async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
+            mz.await() to daddy.await()
+        }
+        val event = LiveTvRepository.findEvent(events, home, away)
+        val daddyUrls = event?.channels.orEmpty().take(4).flatMap { (id, _) -> LiveTvRepository.daddyPlayerUrls(id).take(2) }
+        val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
+        val mzMatch = com.nuvio.app.features.mzkit.BujuuMzSports.find(mzMatches, home, away, title)
+        if (engine != null && mzMatch != null) {
+            engine.openLive(title, com.nuvio.app.features.mzkit.BujuuMz.LIVE_MATCH, mzMatch.raw, daddyUrls)
+            return
+        }
+        val open = BujuuWebPlayer.open
+        if (event == null || open == null) {
+            NuvioToastController.show("No stream for this match")
+            return
+        }
+        open(daddyUrls, title)
+    }
 }
+

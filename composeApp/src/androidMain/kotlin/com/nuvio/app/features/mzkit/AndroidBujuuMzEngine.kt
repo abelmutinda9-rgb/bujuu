@@ -21,7 +21,12 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
 
     /** Loads (and updates) the engine in the background at app start so the first Play is quick. */
     fun warmUp() {
-        scope.launch { runCatching { kit.start() } }
+        scope.launch {
+            runCatching {
+                kit.setProfile("mozzatv")
+                kit.start()
+            }
+        }
     }
 
     override suspend fun resolve(req: MzMediaRequest): List<MzLinkInfo> = withContext(Dispatchers.IO) {

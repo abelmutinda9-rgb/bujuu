@@ -1,5 +1,10 @@
 package com.nuvio.app.features.livetv
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,18 +25,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +55,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -52,43 +65,64 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.sports.BujuuLivePlayer
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
-private const val COUNTRY_ALL = "ALL"
-private const val CATEGORY_ALL = "ALL"
-private const val CATEGORY_FAVORITES = "FAV"
+private const val TAB_SPORTS = "SPORTS"
+private const val TAB_LOCAL_KE = "KE"
+private const val TAB_NEWS = "NEWS"
+private const val TAB_ENTERTAINMENT = "ENTERTAINMENT"
+private const val TAB_FAVORITES = "FAV"
+private const val TAB_ALL = "ALL"
 
-/** BUJUU Live TV: ElephTV-style channel grid by country and category. */
+data class MozzaCategoryTab(val id: String, val label: String, val icon: String)
+
+private val MOZZA_TABS = listOf(
+    MozzaCategoryTab(TAB_SPORTS, "Sports & Matches", "⚽"),
+    MozzaCategoryTab(TAB_LOCAL_KE, "Kenya Local", "🇰🇪"),
+    MozzaCategoryTab(TAB_NEWS, "News", "📰"),
+    MozzaCategoryTab(TAB_ENTERTAINMENT, "Entertainment", "🎬"),
+    MozzaCategoryTab(TAB_FAVORITES, "Favourites", "★"),
+    MozzaCategoryTab(TAB_ALL, "All Channels", "📺"),
+)
+
+/**
+ * BUJUU MOZZAtv: Curated live sports, East African local TV, news & entertainment.
+ * Streamlined categories, live sports ticker, and one-tap direct native ExoPlayer playback.
+ */
 @Composable
 fun LiveTvScreen(modifier: Modifier = Modifier) {
-    val countries = remember { LiveTvRepository.orderedCountries() }
-    var country by rememberSaveable { mutableStateOf(countries.first().code) }
-    var category by rememberSaveable { mutableStateOf(CATEGORY_ALL) }
+    var activeTab by rememberSaveable { mutableStateOf(TAB_SPORTS) }
     var query by rememberSaveable { mutableStateOf("") }
     var channels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    var matches by remember { mutableStateOf<List<LiveEvent>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var favorites by remember { mutableStateOf(LiveTvFavorites.store?.load().orEmpty()) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(country) {
+    LaunchedEffect(Unit) {
         loading = true
-        channels = LiveTvRepository.channelsWithMz(if (country == COUNTRY_ALL) null else country)
+        channels = LiveTvRepository.channelsWithMz(null)
+        matches = runCatching { LiveTvRepository.schedule(System.currentTimeMillis()) }.getOrDefault(emptyList())
         loading = false
     }
 
-    val visible = channels.filter { channel ->
-        val categoryOk = when (category) {
-            CATEGORY_ALL -> true
-            CATEGORY_FAVORITES -> channel.key in favorites
-            else -> channel.category.name == category
+    val visibleChannels = channels.filter { channel ->
+        val matchesTab = when (activeTab) {
+            TAB_SPORTS -> channel.category == LiveCategory.Sports
+            TAB_LOCAL_KE -> channel.country.equals("KE", ignoreCase = true)
+            TAB_NEWS -> channel.category == LiveCategory.News
+            TAB_ENTERTAINMENT -> channel.category in listOf(LiveCategory.Entertainment, LiveCategory.Movies, LiveCategory.Music)
+            TAB_FAVORITES -> channel.key in favorites
+            else -> true
         }
-        categoryOk && (query.isBlank() || channel.name.contains(query.trim(), ignoreCase = true))
+        val matchesQuery = query.isBlank() || channel.name.contains(query.trim(), ignoreCase = true)
+        matchesTab && matchesQuery
     }
 
     fun toggleFavorite(channel: LiveChannel) {
@@ -97,79 +131,139 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 150.dp),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 120.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        columns = GridCells.Adaptive(minSize = 155.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 120.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Live TV", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(countries, key = { it.code }) { item ->
-                        FilterChip(
-                            selected = country == item.code,
-                            onClick = { country = item.code },
-                            label = { Text("${item.flag} ${item.name}") },
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "MOZZA",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary,
                         )
-                    }
-                    item(key = COUNTRY_ALL) {
-                        FilterChip(
-                            selected = country == COUNTRY_ALL,
-                            onClick = { country = COUNTRY_ALL },
-                            label = { Text("🌍 All countries") },
+                        Text(
+                            text = "tv",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
+                        Spacer(Modifier.width(8.dp))
+                        LivePulseBadge()
                     }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FilterChip(selected = category == CATEGORY_ALL, onClick = { category = CATEGORY_ALL }, label = { Text("All") })
-                    }
-                    item {
-                        FilterChip(
-                            selected = category == CATEGORY_FAVORITES,
-                            onClick = { category = CATEGORY_FAVORITES },
-                            label = { Text("★ Favourites") },
-                        )
-                    }
-                    items(LiveCategory.entries.toList(), key = { it.name }) { item ->
-                        FilterChip(
-                            selected = category == item.name,
-                            onClick = { category = item.name },
-                            label = { Text(item.label) },
-                        )
-                    }
-                }
+
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Search channels") },
+                    placeholder = {
+                        Text(
+                            "Search channels or matches...",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                    ),
                 )
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    items(MOZZA_TABS, key = { it.id }) { tab ->
+                        val selected = activeTab == tab.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { activeTab = tab.id },
+                            label = { Text("${tab.icon} ${tab.label}", fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                borderWidth = 1.5.dp,
+                            ),
+                        )
+                    }
+                }
+
+                if ((activeTab == TAB_SPORTS || activeTab == TAB_ALL) && matches.isNotEmpty() && query.isBlank()) {
+                    Text(
+                        text = "LIVE MATCHES & FIXTURES",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                    ) {
+                        items(matches, key = { it.title + it.time }) { event ->
+                            MozzaMatchCard(
+                                event = event,
+                                onClick = {
+                                    val firstChannel = event.channels.firstOrNull()
+                                    if (firstChannel != null) {
+                                        val matchChannel = channels.firstOrNull { it.daddyId == firstChannel.first }
+                                        if (matchChannel != null) {
+                                            scope.launch { LiveTvLauncher.play(matchChannel) }
+                                        } else {
+                                            NuvioToastController.show("Connecting to ${firstChannel.second}...")
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
+
         if (loading) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
-        } else if (visible.isEmpty()) {
+        } else if (visibleChannels.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    if (category == CATEGORY_FAVORITES) "Long-press a channel to add it to Favourites." else "No channels here right now.",
+                    text = if (activeTab == TAB_FAVORITES) "Long-press any channel tile to add it to Favourites." else "No channels found.",
                     modifier = Modifier.fillMaxWidth().padding(48.dp),
                     textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
-            items(visible, key = { it.key }) { channel ->
-                ChannelCard(
+            items(visibleChannels, key = { it.key }) { channel ->
+                MozzaChannelCard(
                     channel = channel,
                     favorite = channel.key in favorites,
                     onClick = { scope.launch { LiveTvLauncher.play(channel) } },
@@ -180,9 +274,84 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun LivePulseBadge() {
+    val transition = rememberInfiniteTransition()
+    val alpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+    )
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFFE50914).copy(alpha = 0.2f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFE50914))
+                .alpha(alpha),
+        )
+        Text(
+            text = "LIVE",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFFE50914),
+            letterSpacing = 0.5.sp,
+        )
+    }
+}
+
+@Composable
+private fun MozzaMatchCard(
+    event: LiveEvent,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF141A21),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        modifier = Modifier.width(220.dp),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = event.time.ifBlank { "LIVE NOW" },
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "${event.channels.size} feeds",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = event.title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = Color.White,
+            )
+        }
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ChannelCard(
+private fun MozzaChannelCard(
     channel: LiveChannel,
     favorite: Boolean,
     onClick: () -> Unit,
@@ -190,6 +359,7 @@ private fun ChannelCard(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -205,11 +375,16 @@ private fun ChannelCard(
                 onLongClick = onToggleFavorite,
             )
             .focusable(interactionSource = interaction),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        color = Color(0xFF12171E),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
     ) {
         Column {
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color(0xFF101418)),
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(Color(0xFF0A0D12)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (channel.logo != null) {
@@ -224,45 +399,42 @@ private fun ChannelCard(
                         channel.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase(),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = Color.White.copy(alpha = 0.7f),
                     )
                 }
-                Row(
-                    Modifier.align(Alignment.TopStart).padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        "LIVE",
-                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFE53935)).padding(horizontal = 5.dp, vertical = 1.dp),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+
                 if (favorite) {
-                    Text("★", modifier = Modifier.align(Alignment.TopEnd).padding(6.dp), color = Color(0xFFFFC107))
+                    Text(
+                        "★",
+                        color = Color(0xFFFFD700),
+                        fontSize = 16.sp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp),
+                    )
                 }
             }
+
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Text(
-                    channel.name,
+                    text = channel.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
-                    channel.category.label,
+                    text = channel.category.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 )
             }
         }
     }
 }
 
-/** Starts a channel: DaddyLive in the ad-blocked web player, free channels in the BUJUU player. */
+/** Starts a channel directly in the native ExoPlayer via MzEngine / BujuuMzLiveActivity. */
 object LiveTvLauncher {
     suspend fun play(channel: LiveChannel) {
         val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
@@ -274,13 +446,12 @@ object LiveTvLauncher {
         }
         val daddyId = channel.daddyId
         if (daddyId != null) {
+            val urls = runCatching { LiveTvRepository.daddyPlayerUrls(daddyId) }.getOrDefault(emptyList())
             val open = BujuuWebPlayer.open
-            if (open == null) {
-                NuvioToastController.show("Not available right now")
+            if (open != null && urls.isNotEmpty()) {
+                open(urls, channel.name)
                 return
             }
-            open(LiveTvRepository.daddyPlayerUrls(daddyId), channel.name)
-            return
         }
         val url = channel.streamUrl ?: run {
             NuvioToastController.show("Not available right now")
@@ -294,36 +465,11 @@ object LiveTvLauncher {
                 poster = channel.logo,
                 streamTitle = channel.name,
                 streamSubtitle = channel.category.label,
-                providerName = "BUJUU Live TV",
+                providerName = "MOZZAtv",
                 contentType = "tv",
                 videoId = "bujuu-live:${url.hashCode()}",
-                parentMetaId = "bujuu-live:${channel.name.lowercase()}",
-                parentMetaType = "tv",
+                parentMetaId = "bujuu-live:${channel.key}",
             ),
         )
-    }
-
-    /** Live match → the channel carrying it from the daily schedule; "No stream for this match" otherwise. */
-    suspend fun playMatch(home: String, away: String, title: String, nowMs: Long) {
-        val (mzMatches, events) = kotlinx.coroutines.coroutineScope {
-            val mz = async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
-            val daddy = async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
-            mz.await() to daddy.await()
-        }
-        val event = LiveTvRepository.findEvent(events, home, away)
-        val daddyUrls = event?.channels.orEmpty().take(4).flatMap { (id, _) -> LiveTvRepository.daddyPlayerUrls(id).take(2) }
-        // mz-kit: every live source carrying this match (DaddyLive, SS99, PPV...) raced; DaddyLive web player as backup.
-        val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
-        val mzMatch = com.nuvio.app.features.mzkit.BujuuMzSports.find(mzMatches, home, away, title)
-        if (engine != null && mzMatch != null) {
-            engine.openLive(title, com.nuvio.app.features.mzkit.BujuuMz.LIVE_MATCH, mzMatch.raw, daddyUrls)
-            return
-        }
-        val open = BujuuWebPlayer.open
-        if (event == null || open == null) {
-            NuvioToastController.show("No stream for this match")
-            return
-        }
-        open(daddyUrls, title)
     }
 }

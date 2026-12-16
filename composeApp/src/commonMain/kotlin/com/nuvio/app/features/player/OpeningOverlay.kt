@@ -95,9 +95,14 @@ internal fun OpeningOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val shownMessage = message?.takeIf { it.isNotBlank() }
-            if (shownMessage == null) {
-                NuvioLoadingIndicator(modifier = Modifier.size(54.dp))
-            } else {
+            // Always show the animated spinner so loading states never feel frozen
+            NuvioLoadingIndicator(
+                modifier = Modifier.size(54.dp),
+                active = true,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            if (shownMessage != null) {
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
                     text = shownMessage,
                     color = Color.White.copy(alpha = 0.85f),
@@ -108,7 +113,7 @@ internal fun OpeningOverlay(
                 )
             }
             val targetProgress = progress?.coerceIn(0f, 1f)
-            if (targetProgress != null && shownMessage == null) {
+            if (targetProgress != null) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Box(
                     modifier = Modifier

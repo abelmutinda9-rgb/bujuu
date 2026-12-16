@@ -74,50 +74,91 @@ class UnwrapDataSource(private val upstream: DataSource) : DataSource {
         override fun createDataSource(): DataSource = UnwrapDataSource(base.createDataSource())
     }
 
-    private var data: ByteArray = ByteArray(0)
-    private var pos = 0
     private var uri: Uri? = null
+    private var headerBuffer: ByteArray = ByteArray(0)
+    private var headerPos: Int = 0
+    private var isPassThrough: Boolean = false
 
     override fun addTransferListener(transferListener: TransferListener) = upstream.addTransferListener(transferListener)
 
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
-        upstream.open(dataSpec)
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(64 * 1024)
-        try {
-            while (true) {
-                val n = upstream.read(buf, 0, buf.size)
-                if (n == C.RESULT_END_OF_INPUT) break
-                out.write(buf, 0, n)
-            }
-        } finally { upstream.close() }
-        val raw = out.toByteArray()
-        data = if (dataSpec.position == 0L) strip(raw) else raw
-        pos = 0
-        return data.size.toLong()
-    }
+        val upstreamLength = upstream.open(dataSpec)
 
-    private fun strip(b: ByteArray): ByteArray {
-        if (b.size < 400) return b
-        if (b[0] == 0x47.toByte() && b[188] == 0x47.toByte()) return b
-        if (String(b, 0, minOf(7, b.size)) == "#EXTM3U") return b
-        val limit = minOf(b.size - 377, 1 shl 16)
-        for (i in 0 until limit) {
-            if (b[i] == 0x47.toByte() && b[i + 188] == 0x47.toByte() && b[i + 376] == 0x47.toByte()) return b.copyOfRange(i, b.size)
+        // Only inspect and strip at the very beginning of the stream
+        if (dataSpec.position != 0L) {
+            isPassThrough = true
+            return upstreamLength
         }
-        return b
+
+        // Peek up to 64KB to inspect initial bytes without buffering the whole stream
+        val peek = ByteArray(64 * 1024)
+        var totalRead = 0
+        while (totalRead < peek.size) {
+            val n = upstream.read(peek, totalRead, peek.size - totalRead)
+            if (n == C.RESULT_END_OF_INPUT) break
+            totalRead += n
+        }
+
+        if (totalRead == 0) {
+            isPassThrough = true
+            return upstreamLength
+        }
+
+        val initial = if (totalRead == peek.size) peek else peek.copyOf(totalRead)
+
+        // If it is already an M3U8 playlist or standard MPEG-TS, pass through without buffering
+        if (String(initial, 0, minOf(7, initial.size)) == "#EXTM3U" ||
+            (initial.size >= 189 && initial[0] == 0x47.toByte() && initial[188] == 0x47.toByte())
+        ) {
+            headerBuffer = initial
+            headerPos = 0
+            isPassThrough = false
+            return upstreamLength
+        }
+
+        // Search for disguised sync byte offset (0x47 spaced by 188 bytes)
+        val limit = minOf(initial.size - 377, 1 shl 16)
+        var syncOffset = -1
+        for (i in 0 until limit) {
+            if (initial[i] == 0x47.toByte() && initial[i + 188] == 0x47.toByte() && initial[i + 376] == 0x47.toByte()) {
+                syncOffset = i
+                break
+            }
+        }
+
+        if (syncOffset > 0) {
+            headerBuffer = initial.copyOfRange(syncOffset, initial.size)
+            headerPos = 0
+            isPassThrough = false
+            return if (upstreamLength != C.LENGTH_UNSET.toLong()) upstreamLength - syncOffset else C.LENGTH_UNSET.toLong()
+        } else {
+            headerBuffer = initial
+            headerPos = 0
+            isPassThrough = false
+            return upstreamLength
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (pos >= data.size) return C.RESULT_END_OF_INPUT
-        val n = minOf(length, data.size - pos)
-        System.arraycopy(data, pos, buffer, offset, n)
-        pos += n
-        return n
+        if (isPassThrough) {
+            return upstream.read(buffer, offset, length)
+        }
+        if (headerPos < headerBuffer.size) {
+            val toCopy = minOf(length, headerBuffer.size - headerPos)
+            System.arraycopy(headerBuffer, headerPos, buffer, offset, toCopy)
+            headerPos += toCopy
+            return toCopy
+        }
+        return upstream.read(buffer, offset, length)
     }
 
     override fun getUri(): Uri? = uri
     override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
-    override fun close() { data = ByteArray(0); pos = 0 }
+    override fun close() {
+        headerBuffer = ByteArray(0)
+        headerPos = 0
+        isPassThrough = false
+        upstream.close()
+    }
 }

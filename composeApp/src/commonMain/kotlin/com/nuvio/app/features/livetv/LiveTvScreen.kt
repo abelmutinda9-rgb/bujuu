@@ -71,6 +71,8 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.sports.BujuuLivePlayer
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private const val TAB_SPORTS = "SPORTS"
@@ -475,9 +477,9 @@ object LiveTvLauncher {
     }
     /** Live match -> the channel carrying it from the daily schedule; "No stream for this match" otherwise. */
     suspend fun playMatch(home: String, away: String, title: String, nowMs: Long) {
-        val (mzMatches, events) = kotlinx.coroutines.coroutineScope {
-            val mz = kotlinx.coroutines.async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
-            val daddy = kotlinx.coroutines.async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
+        val (mzMatches, events) = coroutineScope {
+            val mz = async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
+            val daddy = async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
             mz.await() to daddy.await()
         }
         val event = LiveTvRepository.findEvent(events, home, away)

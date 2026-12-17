@@ -55,5 +55,7 @@ jobs:
         with:
           name: BUJUU-apk
           path: out/BUJUU.apk
+          # Upload the APK itself (not a ZIP), so phones download an installable BUJUU.apk.
+          archive: false
           if-no-files-found: error
           retention-days: 30

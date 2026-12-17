@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,7 +29,8 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         scope.launch {
             runCatching {
                 kit.start()
-                kit.setProfile("mozzatv")
+                // BUJUU: no app profile, so channels from every country stay listed.
+                kit.setProfile(null)
                 kit.update()
             }
         }
@@ -52,6 +52,7 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
                 logo = c.logo,
                 country = c.raw.optString("country").takeIf { it.isNotBlank() && it != "null" },
                 category = c.raw.optString("category", "entertainment"),
+                language = c.raw.optString("language").takeIf { it.isNotBlank() && it != "null" },
                 sourceCount = c.sources.size,
                 daddyId = c.sources.firstOrNull { it.source == "daddylive" }?.channelId?.takeIf { it.isNotBlank() },
                 raw = c.raw.toString(),
@@ -88,29 +89,42 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         BujuuMzLiveActivity.start(app, title, kind, raw, webFallbackUrls)
     }
 
-    override suspend fun pickLive(kind: String, raw: String): MzLinkInfo? = withContext(Dispatchers.IO) {
+    override suspend fun pickLive(kind: String, raw: String): MzLinkInfo? =
+        orderedLive(kind, raw).firstOrNull()?.toInfo()
+
+    /**
+     * Every link for a channel or match, best first: links are checked in parallel and the ones
+     * that answer come first, keeping the engine's order (English feeds first), so a working
+     * English link beats a faster foreign one. Links that did not answer stay last as backups.
+     */
+    suspend fun orderedLive(kind: String, raw: String): List<MzStream> = withContext(Dispatchers.IO) {
         val links = runCatching { resolveLive(kind, raw) }.getOrDefault(emptyList())
-        if (links.isEmpty()) return@withContext null
+        if (links.size <= 1) return@withContext links
         val probeClient = kit.http.newBuilder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
             .callTimeout(7, TimeUnit.SECONDS)
             .build()
-        val winners = Channel<MzStream>(Channel.UNLIMITED)
-        val jobs = links.take(MAX_PROBES).map { link ->
+        val probed = links.take(MAX_PROBES)
+        val ok = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
+        val firstOk = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val jobs = probed.mapIndexed { i, link ->
             launch {
-                if (probe(probeClient, link)) winners.trySend(link)
+                val good = probe(probeClient, link)
+                ok[i] = good
+                if (good) firstOk.complete(Unit)
             }
         }
-        val first = withTimeoutOrNull(PICK_TIMEOUT_MS) {
-            var found: MzStream? = null
-            val all = launch { jobs.joinAll(); winners.close() }
-            for (link in winners) { found = link; break }
+        withTimeoutOrNull(PICK_TIMEOUT_MS) {
+            val all = launch { jobs.joinAll(); firstOk.complete(Unit) }
+            firstOk.await()
+            // A short grace so an earlier (preferred-language) link that answers a moment later still wins.
+            withTimeoutOrNull(GRACE_MS) { jobs.joinAll() }
             all.cancel()
-            found
         }
         jobs.forEach { it.cancel() }
-        first?.toInfo()
+        val good = probed.filterIndexed { i, _ -> ok[i] == true }
+        good + links.filterNot { it in good }
     }
 
     /** True when the link answers with a playlist (HLS) or with media bytes. */
@@ -135,9 +149,11 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         }
     }.getOrDefault(false)
 
+    /** English feeds first (other languages stay as backups). */
     internal suspend fun resolveLive(kind: String, raw: String): List<MzStream> = withContext(Dispatchers.IO) {
-        if (kind == BujuuMz.LIVE_MATCH) kit.resolveMatch(JSONObject(raw))
-        else kit.resolveChannel(MzChannel.from(JSONObject(raw)))
+        val opts = JSONObject().put("language", "en")
+        if (kind == BujuuMz.LIVE_MATCH) kit.resolveMatch(JSONObject(raw), opts = opts)
+        else kit.resolveChannel(MzChannel.from(JSONObject(raw)), opts = opts)
     }
 
     private fun JSONObject.str(name: String): String? =
@@ -152,7 +168,11 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         season = season,
         episode = episode,
         anilistId = anilistId,
-        extra = if (dub != null) mapOf("dub" to dub) else emptyMap(),
+        // BUJUU: ask for English audio so English links are sorted first.
+        extra = buildMap {
+            put("audio", "en")
+            if (dub != null) put("dub", dub)
+        },
     )
 
     private fun MzStream.toInfo() = MzLinkInfo(
@@ -168,6 +188,7 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
     private companion object {
         const val MAX_PROBES = 12
         const val PICK_TIMEOUT_MS = 9_000L
+        const val GRACE_MS = 1_200L
         const val PROBE_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 }

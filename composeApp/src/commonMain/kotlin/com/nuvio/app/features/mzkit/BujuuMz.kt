@@ -48,6 +48,8 @@ data class MzChannelInfo(
     val sourceCount: Int,
     val daddyId: String?,
     val raw: String,
+    /** ISO 639-1 language from mz-kit (e.g. "en"), or null when unknown. */
+    val language: String? = null,
 )
 
 data class MzMatchInfo(

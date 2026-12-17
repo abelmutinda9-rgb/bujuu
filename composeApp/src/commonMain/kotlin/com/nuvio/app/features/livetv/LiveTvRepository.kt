@@ -18,6 +18,8 @@ enum class LiveCategory(val label: String) {
     Documentary("Documentary"),
     Religion("Religion"),
     Entertainment("Entertainment"),
+    Shopping("Shopping"),
+    Weather("Weather"),
 }
 
 /** One Live TV channel: a DaddyLive channel (web player) or a free iptv-org stream (BUJUU player). */
@@ -33,6 +35,8 @@ data class LiveChannel(
     /** mz-kit channel (merged across MovieBox Live, DaddyLive, HUHU, SS99, PPV); raced on play. */
     val mzRaw: String? = null,
     val sourceCount: Int = 1,
+    /** ISO 639-1 language ("en", "fr", ...), or null when unknown. */
+    val language: String? = null,
 )
 
 data class LiveCountry(val code: String, val name: String, val flag: String)
@@ -157,6 +161,7 @@ object LiveTvRepository {
                 country = countryFromName(name),
                 category = categoryFromName(name),
                 daddyId = id,
+                language = guessLanguage(name, countryFromName(name)),
             )
         }.distinctBy { it.key }.toList()
 
@@ -200,6 +205,12 @@ object LiveTvRepository {
             listOf("kids", "cartoon", "disney", "nick", "boomerang", "baby", "junior", "pbs kids", "toon",
                 "animation").any { it in text } -> LiveCategory.Kids
             listOf("music", "mtv", "vh1", "trace", "bet jams", "cmt", "hits", "radio").any { it in text } -> LiveCategory.Music
+            listOf("documentary", "discovery", "nat geo", "national geographic", "history", "animal planet",
+                "science", "nature", "investigation").any { it in text } -> LiveCategory.Documentary
+            listOf("religio", "church", "gospel", "christian", "catholic", "islam", "quran", "faith", "god tv",
+                "tbn", "daystar", "ewtn", "emmanuel", "worship", "prayer", "bible").any { it in text } -> LiveCategory.Religion
+            listOf("shop", "qvc", "hsn", "teleshop", "jewelry").any { it in text } -> LiveCategory.Shopping
+            listOf("weather", "meteo", "accuweather").any { it in text } -> LiveCategory.Weather
             else -> LiveCategory.Entertainment
         }
     }
@@ -243,6 +254,7 @@ object LiveTvRepository {
                         country = country,
                         category = categoryFromName(name, group),
                         streamUrl = line,
+                        language = guessLanguage(name, country),
                     )
                 }
             }
@@ -271,7 +283,9 @@ object LiveTvRepository {
         "kids" -> LiveCategory.Kids
         "music" -> LiveCategory.Music
         "documentary" -> LiveCategory.Documentary
-        "religion" -> LiveCategory.Religion
+        "religion", "religious" -> LiveCategory.Religion
+        "shop", "shopping" -> LiveCategory.Shopping
+        "weather" -> LiveCategory.Weather
         else -> LiveCategory.Entertainment
     }
 
@@ -284,6 +298,7 @@ object LiveTvRepository {
         daddyId = c.daddyId,
         mzRaw = c.raw,
         sourceCount = c.sourceCount,
+        language = c.language ?: guessLanguage(c.name, c.country),
     )
 
     private fun nameKey(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), "")
@@ -357,6 +372,42 @@ object LiveTvRepository {
             homeWords.any { it in title } && awayWords.any { it in title }
         }
     }
+
+    // ---------------------------------------------------------------- Language
+
+    private val countryLanguage = mapOf(
+        "GB" to "en", "US" to "en", "CA" to "en", "AU" to "en", "NZ" to "en", "IE" to "en", "KE" to "en",
+        "UG" to "en", "NG" to "en", "GH" to "en", "ZA" to "en", "ZM" to "en", "ZW" to "en", "MW" to "en",
+        "RW" to "en", "AFRICA" to "en", "IN" to "en", "PK" to "en", "TZ" to "sw", "ET" to "am",
+        "FR" to "fr", "SN" to "fr", "CI" to "fr", "CM" to "fr", "DE" to "de", "ES" to "es", "MX" to "es",
+        "AR" to "es", "IT" to "it", "PT" to "pt", "BR" to "pt", "NL" to "nl", "PL" to "pl",
+        "SA" to "ar", "AE" to "ar", "EG" to "ar",
+    )
+
+    private val nameLanguage = listOf(
+        "arabic" to "ar", "arab" to "ar", "عرب" to "ar", "espanol" to "es", "español" to "es", "deportes" to "es",
+        "latino" to "es", "francais" to "fr", "français" to "fr", "deutsch" to "de", "italia" to "it",
+        "portugu" to "pt", "brasil" to "pt", "polsat" to "pl", "turk" to "tr", "hindi" to "hi", "urdu" to "ur",
+        "swahili" to "sw", "russia" to "ru", "greek" to "el", "romania" to "ro", "serbia" to "sr", "croatia" to "hr",
+    )
+
+    /** Best guess of a channel's language from its name and country (names can mislead; it's a hint). */
+    fun guessLanguage(name: String, country: String?): String? {
+        val lower = name.lowercase()
+        nameLanguage.firstOrNull { it.first in lower }?.let { return it.second }
+        return country?.let { countryLanguage[it.uppercase()] }
+    }
+
+    private val languageNames = mapOf(
+        "en" to "English", "fr" to "French", "de" to "German", "es" to "Spanish", "it" to "Italian",
+        "pt" to "Portuguese", "nl" to "Dutch", "pl" to "Polish", "ar" to "Arabic", "sw" to "Swahili",
+        "am" to "Amharic", "tr" to "Turkish", "hi" to "Hindi", "ur" to "Urdu", "ru" to "Russian",
+        "el" to "Greek", "ro" to "Romanian", "sr" to "Serbian", "hr" to "Croatian",
+    )
+
+    fun languageName(code: String?): String? = code?.let { languageNames[it.lowercase()] ?: it.uppercase() }
+
+    fun countryName(code: String): String = countries.firstOrNull { it.code == code }?.name ?: code
 
     private fun decodeEntities(value: String): String = value
         .replace("&amp;", "&").replace("&#039;", "'").replace("&#39;", "'")

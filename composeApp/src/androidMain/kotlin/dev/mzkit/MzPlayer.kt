@@ -46,19 +46,26 @@ object MzPlayer {
      * Plays the first link immediately and silently moves to the next one if it
      * fails, keeping the position. The user never sees a source list.
      */
-    fun play(player: ExoPlayer, streams: List<MzStream>, http: OkHttpClient = OkHttpClient(), startMs: Long = 0, onAllFailed: () -> Unit = {}): Player.Listener {
+    fun play(player: ExoPlayer, streams: List<MzStream>, http: OkHttpClient = OkHttpClient(), startMs: Long = 0, onAllFailed: () -> Unit = {}): Playback {
         return Session(player, streams, http, onAllFailed).also { it.begin(startMs) }
     }
 
+    /** BUJUU: a running playback; [stop] detaches it so a new channel can start cleanly. */
+    interface Playback : Player.Listener {
+        /** The link playing now. */
+        val current: MzStream?
+        fun stop()
+    }
+
     /** How long a link may buffer without producing video before the next link is tried. */
-    private const val STALL_TIMEOUT_MS = 12_000L
+    private const val STALL_TIMEOUT_MS = 10_000L
 
     private class Session(
         private val player: ExoPlayer,
         private val streams: List<MzStream>,
         private val http: OkHttpClient,
         private val onAllFailed: () -> Unit,
-    ) : Player.Listener {
+    ) : Playback {
         private var index = 0
         private var done = false
         private val handler = Handler(player.applicationLooper)
@@ -67,6 +74,14 @@ object MzPlayer {
         // an error, so this watchdog moves on to the next link.
         private val stall = Runnable {
             if (!done && player.playbackState == Player.STATE_BUFFERING) next()
+        }
+
+        override val current: MzStream? get() = streams.getOrNull(index)
+
+        override fun stop() {
+            done = true
+            handler.removeCallbacks(stall)
+            player.removeListener(this)
         }
 
         fun begin(startMs: Long) {

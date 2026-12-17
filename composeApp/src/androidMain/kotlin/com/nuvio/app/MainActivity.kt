@@ -100,6 +100,7 @@ open class MainActivity : AppCompatActivity() {
         // BUJUU Live TV: web player with ad blocking, and saved favourites.
         com.nuvio.app.features.livetv.LiveTvFavorites.store =
             com.nuvio.app.features.livetv.AndroidLiveTvFavoritesStore(applicationContext)
+        com.nuvio.app.features.livetv.AndroidLiveTv.install()
         com.nuvio.app.features.livetv.BujuuWebPlayer.open = { urls, title ->
             com.nuvio.app.features.livetv.BujuuWebPlayerActivity.start(this, urls, title)
         }

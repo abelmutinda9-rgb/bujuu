@@ -112,8 +112,10 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
     }
 
     /** Race every source of a merged channel. */
-    suspend fun resolveChannel(channel: MzChannel, timeoutMs: Long = 30_000): List<MzStream> {
-        val r = js("MZ.resolveChannel", JSONArray().put(channel.raw), timeoutMs) as? JSONObject ?: return emptyList()
+    suspend fun resolveChannel(channel: MzChannel, timeoutMs: Long = 30_000, opts: JSONObject? = null): List<MzStream> {
+        // BUJUU: opts such as {"language":"en"} put that language's feeds first (others stay as backups).
+        val args = JSONArray().put(channel.raw).apply { if (opts != null) put(opts) }
+        val r = js("MZ.resolveChannel", args, timeoutMs) as? JSONObject ?: return emptyList()
         return r.optJSONArray("streams").mapObjects(MzStream::from)
     }
 
@@ -144,8 +146,9 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
     suspend fun sports(): JSONObject = js("MZ.sports", JSONArray(), 90_000) as? JSONObject ?: JSONObject()
 
     /** Race every stream of one match (a match object from [sports]). */
-    suspend fun resolveMatch(match: JSONObject, timeoutMs: Long = 30_000): List<MzStream> {
-        val r = js("MZ.resolveMatch", JSONArray().put(match), timeoutMs) as? JSONObject ?: return emptyList()
+    suspend fun resolveMatch(match: JSONObject, timeoutMs: Long = 30_000, opts: JSONObject? = null): List<MzStream> {
+        val args = JSONArray().put(match).apply { if (opts != null) put(opts) }
+        val r = js("MZ.resolveMatch", args, timeoutMs) as? JSONObject ?: return emptyList()
         return r.optJSONArray("streams").mapObjects(MzStream::from)
     }
 
@@ -154,13 +157,12 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
 
     /** Switch a source on/off for this user (null = back to the remote default). */
     
-    /** Active profile name, e.g. "mozzatv". Configured into MZ at boot and runtime. */
-    @Volatile var activeProfile: String? = "mozzatv"
+    /** BUJUU: active app profile from the manifest (null = none, every country from every source). */
+    @Volatile var activeProfile: String? = null
 
-    /** Switch the active app profile (e.g. "mozzatv" for Kenyan sources and clean stream blocks). */
-    suspend fun setProfile(profile: String) {
+    suspend fun setProfile(profile: String?) {
         activeProfile = profile
-        js("MZ.setProfile", JSONArray().put(profile), 5_000)
+        js("MZ.setProfile", JSONArray().put(profile ?: JSONObject.NULL), 5_000)
     }
 
     suspend fun setSourceEnabled(id: String, on: Boolean?) { js("MZ.setSourceEnabled", JSONArray().put(id).put(on ?: JSONObject.NULL), 5_000) }
@@ -253,7 +255,7 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
             <script src="${HOST}core.js"></script>
             <script>
               MZ.configure(JSON.parse($manifestJson));
-              try { MZ.setProfile("mozzatv"); } catch (e) {}
+              try { MZ.setProfile(${activeProfile?.let { JSONObject.quote(it) } ?: "null"}); } catch (e) {}
               window.__mzCall = function (id, fn, args) {
                 Promise.resolve().then(function () { return fn.apply(null, JSON.parse(args)); })
                   .then(function (v) { CoreAndroid.done(id, JSON.stringify({ ok: true, value: v === undefined ? null : v })); },

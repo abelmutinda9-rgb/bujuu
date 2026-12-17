@@ -35,6 +35,8 @@ data class MzLinkInfo(
     val source: String,
     val headers: Map<String, String>,
     val subtitles: List<Pair<String, String>>,
+    /** The source hides video segments behind a fake header; only the mz live player can unwrap them. */
+    val unwrap: Boolean = false,
 )
 
 data class MzChannelInfo(
@@ -84,6 +86,12 @@ interface BujuuMzEngine {
 
     /** Opens the live player; it resolves [raw] (a channel or match) itself and plays with silent fallback. */
     fun openLive(title: String, kind: String, raw: String, webFallbackUrls: List<String>)
+
+    /**
+     * Resolves a live channel or match and returns the first link that actually answers
+     * (checked in parallel with a short timeout), or null when none does.
+     */
+    suspend fun pickLive(kind: String, raw: String): MzLinkInfo?
 }
 
 object BujuuMz {

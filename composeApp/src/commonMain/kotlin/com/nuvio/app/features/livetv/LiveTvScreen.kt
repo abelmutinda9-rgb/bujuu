@@ -71,8 +71,6 @@ import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.sports.BujuuLivePlayer
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 private const val TAB_SPORTS = "SPORTS"
@@ -436,66 +434,107 @@ private fun MozzaChannelCard(
     }
 }
 
-/** Starts a channel directly in the native ExoPlayer via MzEngine / BujuuMzLiveActivity. */
+/**
+ * Starts live channels and matches in BUJUU's own player (Media3/ExoPlayer, PlayerRoute).
+ * The engine checks every link in parallel and hands over the first one that answers.
+ * Links that need segment unwrapping go to the native mz live player instead (also ExoPlayer).
+ * No web player is used.
+ */
 object LiveTvLauncher {
     suspend fun play(channel: LiveChannel) {
         val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
         val raw = channel.mzRaw
         if (engine != null && raw != null) {
-            val fallback = channel.daddyId?.let { runCatching { LiveTvRepository.daddyPlayerUrls(it) }.getOrNull() }.orEmpty()
-            engine.openLive(channel.name, com.nuvio.app.features.mzkit.BujuuMz.LIVE_CHANNEL, raw, fallback)
+            playResolved(engine, channel.name, com.nuvio.app.features.mzkit.BujuuMz.LIVE_CHANNEL, raw, channel.logo, channel.category.label, "bujuu-live:${channel.key}")
             return
-        }
-        val daddyId = channel.daddyId
-        if (daddyId != null) {
-            val urls = runCatching { LiveTvRepository.daddyPlayerUrls(daddyId) }.getOrDefault(emptyList())
-            val open = BujuuWebPlayer.open
-            if (open != null && urls.isNotEmpty()) {
-                open(urls, channel.name)
-                return
-            }
         }
         val url = channel.streamUrl ?: run {
             NuvioToastController.show("Not available right now")
             return
         }
-        BujuuLivePlayer.open?.invoke(
-            PlayerLaunch(
-                profileId = ProfileRepository.activeProfileId,
-                title = channel.name,
-                sourceUrl = url,
-                poster = channel.logo,
-                streamTitle = channel.name,
-                streamSubtitle = channel.category.label,
-                providerName = "MOZZAtv",
-                contentType = "tv",
-                videoId = "bujuu-live:${url.hashCode()}",
-                parentMetaId = "bujuu-live:${channel.key}",
-                parentMetaType = "tv",
-            ),
+        openInBujuuPlayer(
+            title = channel.name,
+            url = url,
+            headers = emptyMap(),
+            streamType = null,
+            poster = channel.logo,
+            subtitle = channel.category.label,
+            metaId = "bujuu-live:${channel.key}",
         )
     }
-    /** Live match -> the channel carrying it from the daily schedule; "No stream for this match" otherwise. */
+
+    /** Live match -> its mz-kit streams in BUJUU's player; "No stream for this match" otherwise. */
     suspend fun playMatch(home: String, away: String, title: String, nowMs: Long) {
-        val (mzMatches, events) = coroutineScope {
-            val mz = async { com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs) }
-            val daddy = async { runCatching { LiveTvRepository.schedule(nowMs) }.getOrDefault(emptyList()) }
-            mz.await() to daddy.await()
-        }
-        val event = LiveTvRepository.findEvent(events, home, away)
-        val daddyUrls = event?.channels.orEmpty().take(4).flatMap { (id, _) -> LiveTvRepository.daddyPlayerUrls(id).take(2) }
         val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
-        val mzMatch = com.nuvio.app.features.mzkit.BujuuMzSports.find(mzMatches, home, away, title)
-        if (engine != null && mzMatch != null) {
-            engine.openLive(title, com.nuvio.app.features.mzkit.BujuuMz.LIVE_MATCH, mzMatch.raw, daddyUrls)
-            return
-        }
-        val open = BujuuWebPlayer.open
-        if (event == null || open == null) {
+        if (engine == null) {
             NuvioToastController.show("No stream for this match")
             return
         }
-        open(daddyUrls, title)
+        val mzMatches = com.nuvio.app.features.mzkit.BujuuMzSports.live(nowMs)
+        val mzMatch = com.nuvio.app.features.mzkit.BujuuMzSports.find(mzMatches, home, away, title)
+        if (mzMatch == null) {
+            NuvioToastController.show("No stream for this match")
+            return
+        }
+        playResolved(engine, title, com.nuvio.app.features.mzkit.BujuuMz.LIVE_MATCH, mzMatch.raw, null, "Live match", "bujuu-match:${mzMatch.id}")
+    }
+
+    private suspend fun playResolved(
+        engine: com.nuvio.app.features.mzkit.BujuuMzEngine,
+        title: String,
+        kind: String,
+        raw: String,
+        poster: String?,
+        subtitle: String,
+        metaId: String,
+    ) {
+        NuvioToastController.show("Finding a working stream…")
+        val link = runCatching { engine.pickLive(kind, raw) }.getOrNull()
+        when {
+            link == null -> NuvioToastController.show("Not available right now")
+            link.unwrap -> engine.openLive(title, kind, raw, emptyList())
+            else -> openInBujuuPlayer(
+                title = title,
+                url = link.url,
+                headers = link.headers,
+                streamType = link.type,
+                poster = poster,
+                subtitle = listOfNotNull(subtitle, link.quality.takeIf { it.isNotBlank() }).joinToString(" · "),
+                metaId = metaId,
+            )
+        }
+    }
+
+    private fun openInBujuuPlayer(
+        title: String,
+        url: String,
+        headers: Map<String, String>,
+        streamType: String?,
+        poster: String?,
+        subtitle: String,
+        metaId: String,
+    ) {
+        val open = BujuuLivePlayer.open ?: run {
+            NuvioToastController.show("Not available right now")
+            return
+        }
+        open(
+            PlayerLaunch(
+                profileId = ProfileRepository.activeProfileId,
+                title = title,
+                sourceUrl = url,
+                sourceHeaders = headers,
+                streamType = streamType,
+                poster = poster,
+                streamTitle = title,
+                streamSubtitle = subtitle,
+                providerName = "BUJUU Live TV",
+                contentType = "tv",
+                videoId = "bujuu-live:${url.hashCode()}",
+                parentMetaId = metaId,
+                parentMetaType = "tv",
+            ),
+        )
     }
 }
 

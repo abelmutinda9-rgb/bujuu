@@ -9,7 +9,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -82,6 +88,53 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         BujuuMzLiveActivity.start(app, title, kind, raw, webFallbackUrls)
     }
 
+    override suspend fun pickLive(kind: String, raw: String): MzLinkInfo? = withContext(Dispatchers.IO) {
+        val links = runCatching { resolveLive(kind, raw) }.getOrDefault(emptyList())
+        if (links.isEmpty()) return@withContext null
+        val probeClient = kit.http.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(7, TimeUnit.SECONDS)
+            .build()
+        val winners = Channel<MzStream>(Channel.UNLIMITED)
+        val jobs = links.take(MAX_PROBES).map { link ->
+            launch {
+                if (probe(probeClient, link)) winners.trySend(link)
+            }
+        }
+        val first = withTimeoutOrNull(PICK_TIMEOUT_MS) {
+            var found: MzStream? = null
+            val all = launch { jobs.joinAll(); winners.close() }
+            for (link in winners) { found = link; break }
+            all.cancel()
+            found
+        }
+        jobs.forEach { it.cancel() }
+        first?.toInfo()
+    }
+
+    /** True when the link answers with a playlist (HLS) or with media bytes. */
+    private fun probe(client: OkHttpClient, link: MzStream): Boolean = runCatching {
+        val builder = Request.Builder().url(link.url).get()
+        var hasUa = false
+        link.headers.forEach { (k, v) ->
+            if (k.equals("user-agent", true)) hasUa = true
+            runCatching { builder.header(k, v) }
+        }
+        if (!hasUa) builder.header("User-Agent", PROBE_UA)
+        if (!link.isHls) builder.header("Range", "bytes=0-2047")
+        client.newCall(builder.build()).execute().use { res ->
+            if (!res.isSuccessful) return@use false
+            val body = res.body ?: return@use false
+            val bytes = body.source().let { src ->
+                src.request(2048)
+                src.buffer.snapshot().toByteArray()
+            }
+            if (bytes.isEmpty()) return@use false
+            if (link.isHls) String(bytes, Charsets.UTF_8).contains("#EXT") else true
+        }
+    }.getOrDefault(false)
+
     internal suspend fun resolveLive(kind: String, raw: String): List<MzStream> = withContext(Dispatchers.IO) {
         if (kind == BujuuMz.LIVE_MATCH) kit.resolveMatch(JSONObject(raw))
         else kit.resolveChannel(MzChannel.from(JSONObject(raw)))
@@ -109,5 +162,12 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         source = source,
         headers = headers,
         subtitles = subtitles.map { it.url to it.language },
+        unwrap = live?.unwrap == true,
     )
+
+    private companion object {
+        const val MAX_PROBES = 12
+        const val PICK_TIMEOUT_MS = 9_000L
+        const val PROBE_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+    }
 }

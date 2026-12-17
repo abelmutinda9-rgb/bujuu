@@ -3,6 +3,7 @@
 package dev.mzkit
 
 import android.net.Uri
+import android.os.Handler
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -46,21 +47,60 @@ object MzPlayer {
      * fails, keeping the position. The user never sees a source list.
      */
     fun play(player: ExoPlayer, streams: List<MzStream>, http: OkHttpClient = OkHttpClient(), startMs: Long = 0, onAllFailed: () -> Unit = {}): Player.Listener {
-        var index = 0
-        fun load(at: Long) {
+        return Session(player, streams, http, onAllFailed).also { it.begin(startMs) }
+    }
+
+    /** How long a link may buffer without producing video before the next link is tried. */
+    private const val STALL_TIMEOUT_MS = 12_000L
+
+    private class Session(
+        private val player: ExoPlayer,
+        private val streams: List<MzStream>,
+        private val http: OkHttpClient,
+        private val onAllFailed: () -> Unit,
+    ) : Player.Listener {
+        private var index = 0
+        private var done = false
+        private val handler = Handler(player.applicationLooper)
+
+        // A link that connects but never sends video leaves ExoPlayer buffering forever without
+        // an error, so this watchdog moves on to the next link.
+        private val stall = Runnable {
+            if (!done && player.playbackState == Player.STATE_BUFFERING) next()
+        }
+
+        fun begin(startMs: Long) {
+            if (streams.isEmpty()) { done = true; onAllFailed(); return }
+            player.addListener(this)
+            load(startMs)
+        }
+
+        private fun load(at: Long) {
             player.setMediaSource(mediaSource(streams[index], http), at)
             player.prepare(); player.playWhenReady = true
         }
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                val pos = player.currentPosition.coerceAtLeast(0)
-                if (++index < streams.size) load(pos) else { player.removeListener(this); onAllFailed() }
+
+        private fun next() {
+            handler.removeCallbacks(stall)
+            if (done) return
+            val pos = player.currentPosition.coerceAtLeast(0)
+            if (++index < streams.size) {
+                load(pos)
+            } else {
+                done = true
+                player.removeListener(this)
+                onAllFailed()
             }
         }
-        if (streams.isEmpty()) { onAllFailed(); return listener }
-        player.addListener(listener)
-        load(startMs)
-        return listener
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            handler.removeCallbacks(stall)
+            if (playbackState == Player.STATE_BUFFERING && !done) handler.postDelayed(stall, STALL_TIMEOUT_MS)
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            next()
+        }
     }
 }
 

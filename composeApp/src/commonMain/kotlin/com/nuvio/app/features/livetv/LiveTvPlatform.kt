@@ -20,11 +20,17 @@ data class LiveInlineLink(
     val headers: Map<String, String>,
     val unwrap: Boolean,
     val quality: String?,
+    /** ClearKey pairs (`kid:key,kid:key`, hex) when the link is locked with ClearKey. */
+    val clearKeys: String? = null,
+    /** The link is locked with Widevine; only the mz live player asks its license server. */
+    val widevine: Boolean = false,
 )
 
 data class LiveInlineState(
     val loading: Boolean = true,
     val failed: Boolean = false,
+    /** The phone's connection is weak; the player keeps trying for longer. */
+    val weak: Boolean = false,
     val current: LiveInlineLink? = null,
 )
 

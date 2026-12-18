@@ -100,10 +100,13 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
     suspend fun orderedLive(kind: String, raw: String): List<MzStream> = withContext(Dispatchers.IO) {
         val links = runCatching { resolveLive(kind, raw) }.getOrDefault(emptyList())
         if (links.size <= 1) return@withContext links
+        // A weak connection gets longer checks so working links are not mistaken for dead ones.
+        val reqSeconds = dev.mzkit.MzNetwork.probeRequestSeconds(app)
+        val pickTimeout = dev.mzkit.MzNetwork.probeTimeoutMs(app)
         val probeClient = kit.http.newBuilder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
-            .callTimeout(7, TimeUnit.SECONDS)
+            .connectTimeout(reqSeconds, TimeUnit.SECONDS)
+            .readTimeout(reqSeconds, TimeUnit.SECONDS)
+            .callTimeout(reqSeconds + 2, TimeUnit.SECONDS)
             .build()
         val probed = links.take(MAX_PROBES)
         val ok = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
@@ -115,7 +118,7 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
                 if (good) firstOk.complete(Unit)
             }
         }
-        withTimeoutOrNull(PICK_TIMEOUT_MS) {
+        withTimeoutOrNull(pickTimeout) {
             val all = launch { jobs.joinAll(); firstOk.complete(Unit) }
             firstOk.await()
             // A short grace so an earlier (preferred-language) link that answers a moment later still wins.
@@ -136,7 +139,7 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
             runCatching { builder.header(k, v) }
         }
         if (!hasUa) builder.header("User-Agent", PROBE_UA)
-        if (!link.isHls) builder.header("Range", "bytes=0-2047")
+        if (!link.isHls && !link.isDash) builder.header("Range", "bytes=0-2047")
         client.newCall(builder.build()).execute().use { res ->
             if (!res.isSuccessful) return@use false
             val body = res.body ?: return@use false
@@ -145,7 +148,11 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
                 src.buffer.snapshot().toByteArray()
             }
             if (bytes.isEmpty()) return@use false
-            if (link.isHls) String(bytes, Charsets.UTF_8).contains("#EXT") else true
+            when {
+                link.isHls -> String(bytes, Charsets.UTF_8).contains("#EXT")
+                link.isDash -> String(bytes, Charsets.UTF_8).contains("<MPD", ignoreCase = true)
+                else -> true
+            }
         }
     }.getOrDefault(false)
 
@@ -183,11 +190,14 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         headers = headers,
         subtitles = subtitles.map { it.url to it.language },
         unwrap = live?.unwrap == true,
+        clearKeys = drm?.takeIf { it.isClearKey }?.clearKeyPairs(),
+        drmScheme = drm?.scheme?.takeIf { drm.isClearKey || drm.isWidevine },
+        licenseUrl = drm?.licenseUrl,
+        licenseHeaders = drm?.headers.orEmpty(),
     )
 
     private companion object {
         const val MAX_PROBES = 12
-        const val PICK_TIMEOUT_MS = 9_000L
         const val GRACE_MS = 1_200L
         const val PROBE_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }

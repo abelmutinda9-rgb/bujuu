@@ -277,7 +277,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
         inlineActive = false
         scope.launch {
             when {
-                link != null && !link.unwrap -> LiveTvLauncher.openInBujuuPlayer(
+                link != null && !link.unwrap && !link.widevine -> LiveTvLauncher.openInBujuuPlayer(
                     title = current.name,
                     url = link.url,
                     headers = link.headers,
@@ -285,6 +285,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                     poster = current.logo,
                     subtitle = listOfNotNull(current.subtitle.takeIf { it.isNotBlank() }, link.quality).joinToString(" · "),
                     metaId = "bujuu-live:${current.key}",
+                    clearKeys = link.clearKeys,
                 )
                 current.match != null -> BujuuMz.engine?.openLive(current.name, BujuuMz.LIVE_MATCH, current.match.raw, emptyList())
                 current.channel?.mzRaw != null && BujuuMz.engine != null ->
@@ -413,7 +414,13 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             if (current != null && inlineActive && host != null) {
                 host(current.request, Modifier.fillMaxSize()) { playerState = it }
                 if (playerState.loading) {
-                    CircularProgressIndicator(color = colors.primary, modifier = Modifier.size(40.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = colors.primary, modifier = Modifier.size(40.dp))
+                        if (playerState.weak) {
+                            Spacer(Modifier.height(10.dp))
+                            Text("Weak connection, still trying…", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 } else if (playerState.failed) {
                     Text("Not available right now", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -787,7 +794,8 @@ object LiveTvLauncher {
         val link = runCatching { engine.pickLive(kind, raw) }.getOrNull()
         when {
             link == null -> NuvioToastController.show("Not available right now")
-            link.unwrap -> engine.openLive(title, kind, raw, emptyList())
+            // Unwrapping and Widevine are handled by the mz live player (also ExoPlayer).
+            link.unwrap || link.drmScheme == "widevine" -> engine.openLive(title, kind, raw, emptyList())
             else -> openInBujuuPlayer(
                 title = title,
                 url = link.url,
@@ -796,6 +804,7 @@ object LiveTvLauncher {
                 poster = poster,
                 subtitle = listOfNotNull(subtitle, link.quality.takeIf { it.isNotBlank() }).joinToString(" · "),
                 metaId = metaId,
+                clearKeys = link.clearKeys,
             )
         }
     }
@@ -808,6 +817,7 @@ object LiveTvLauncher {
         poster: String?,
         subtitle: String,
         metaId: String,
+        clearKeys: String? = null,
     ) {
         val open = BujuuLivePlayer.open ?: run {
             NuvioToastController.show("Not available right now")
@@ -828,6 +838,21 @@ object LiveTvLauncher {
                 videoId = "bujuu-live:${url.hashCode()}",
                 parentMetaId = metaId,
                 parentMetaType = "tv",
+                // ClearKey links: the player reads the keys from the stream's hints and uses ExoPlayer.
+                stream = clearKeys?.let { keys ->
+                    com.nuvio.app.features.streams.StreamItem(
+                        name = title,
+                        title = subtitle,
+                        url = url,
+                        addonName = "BUJUU Live TV",
+                        addonId = "bujuu-live",
+                        streamType = streamType,
+                        behaviorHints = com.nuvio.app.features.streams.StreamBehaviorHints(
+                            clearKeys = keys,
+                            proxyHeaders = com.nuvio.app.features.streams.StreamProxyHeaders(request = headers),
+                        ),
+                    )
+                },
             ),
         )
     }

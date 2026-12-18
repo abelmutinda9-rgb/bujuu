@@ -53,7 +53,7 @@ class BujuuMzLiveActivity : Activity() {
         val fallback = intent.getStringArrayListExtra(EXTRA_FALLBACK).orEmpty()
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        val exo = ExoPlayer.Builder(this).build().also { player = it }
+        val exo = dev.mzkit.MzNetwork.livePlayer(this).also { player = it }
         val view = PlayerView(this).apply {
             this.player = exo
             useController = true
@@ -101,7 +101,7 @@ class BujuuMzLiveActivity : Activity() {
             fail(title, fallback)
             return
         }
-        MzPlayer.play(exo, links, MzKit.get(this).http) {
+        MzPlayer.play(exo, links, MzKit.get(this).http, stallTimeoutMs = dev.mzkit.MzNetwork.stallTimeoutMs(this)) {
             // Every link failed: live links can expire, so ask the sources once more.
             if (!reResolved && links.any { it.live?.refresh == true || it.live != null }) {
                 reResolved = true

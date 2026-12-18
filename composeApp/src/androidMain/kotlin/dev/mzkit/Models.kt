@@ -14,8 +14,11 @@ data class MzStream(
     val subtitles: List<MzSubtitle>,
     val durationSec: Double?,
     val live: MzLive?,
+    /** BUJUU: locked stream, played with the phone's own ClearKey or Widevine. */
+    val drm: MzDrm? = null,
 ) {
     val isHls get() = type == "hls" || url.contains(".m3u8", ignoreCase = true)
+    val isDash get() = type == "dash" || url.contains(".mpd", ignoreCase = true)
 
     companion object {
         fun from(o: JSONObject) = MzStream(
@@ -31,8 +34,41 @@ data class MzStream(
             live = o.optJSONObject("live")?.let {
                 MzLive(unwrap = it.optBoolean("unwrap"), refresh = it.optBoolean("refresh"), expiresAt = it.optString("expiresAt").ifEmpty { null })
             },
+            drm = o.optJSONObject("drm")?.let { d ->
+                MzDrm(
+                    scheme = d.optString("scheme", "widevine").lowercase(),
+                    licenseUrl = d.optString("licenseUrl").ifEmpty { null }?.takeIf { it != "null" },
+                    headers = d.optJSONObject("headers").toStringMap(),
+                    clearKeys = (d.optJSONObject("keys") ?: d.optJSONObject("clearKeys")).toStringMap(),
+                )
+            },
         )
     }
+}
+
+/**
+ * DRM details for a locked stream (from mz-kit). ClearKey: [clearKeys] is kid -> key in hex and
+ * is answered on the phone. Widevine: the phone's own Widevine asks [licenseUrl] for the key;
+ * nothing is bypassed, so a server that refuses the app means the link is skipped.
+ */
+data class MzDrm(
+    val scheme: String,
+    val licenseUrl: String?,
+    val headers: Map<String, String>,
+    val clearKeys: Map<String, String>,
+) {
+    val isClearKey get() = scheme == "clearkey" && clearKeys.isNotEmpty()
+    val isWidevine get() = scheme == "widevine" && licenseUrl != null
+
+    /** ClearKey pairs as `kid:key,kid:key` (lowercase hex, no dashes), the form BUJUU's player takes. */
+    fun clearKeyPairs(): String? = clearKeys.entries
+        .mapNotNull { (kid, key) ->
+            val k = kid.replace("-", "").trim().lowercase()
+            val v = key.replace("-", "").trim().lowercase()
+            if (k.length == 32 && v.length == 32 && (k + v).all { it in '0'..'9' || it in 'a'..'f' }) "$k:$v" else null
+        }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(",")
 }
 
 data class MzSubtitle(val url: String, val language: String)

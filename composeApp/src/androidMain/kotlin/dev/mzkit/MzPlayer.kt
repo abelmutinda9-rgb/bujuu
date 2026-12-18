@@ -1,4 +1,4 @@
-// From mz-kit (https://github.com/abelmutinda9-rgb/mz-kit), GPL-3.0. Bundled into BUJUU unchanged except where noted.
+// From mz-kit (https://github.com/abelmutinda9-rgb/mz-kit), GPL-3.0. Bundled into BUJUU unchanged except where noted (DASH/DRM, stall timeout).
 @file:androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 package dev.mzkit
 
@@ -14,9 +14,13 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.nuvio.app.features.player.ClearKeyDrmSessionManager
 import okhttp3.OkHttpClient
 import java.io.ByteArrayOutputStream
 
@@ -24,30 +28,68 @@ import java.io.ByteArrayOutputStream
 object MzPlayer {
     private const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
 
-    /** Media source that sends the link's required headers and fixes disguised live segments. */
+    /**
+     * Media source that sends the link's required headers and fixes disguised live segments.
+     * BUJUU: DASH (.mpd) is played as DASH, ClearKey links are unlocked on the phone with the
+     * keys mz-kit returned, and Widevine links ask their own license server through the phone's
+     * Widevine. A license server that refuses makes the link fail, and the next one is tried.
+     */
     fun mediaSource(stream: MzStream, http: OkHttpClient = OkHttpClient()): MediaSource {
         val ua = stream.headers.entries.firstOrNull { it.key.equals("user-agent", true) }?.value ?: UA
         val headers = stream.headers.filterKeys { !it.equals("user-agent", true) }
         val base = OkHttpDataSource.Factory(http).setUserAgent(ua).setDefaultRequestProperties(headers)
         val factory: DataSource.Factory = if (stream.live?.unwrap == true) UnwrapDataSource.Factory(base) else base
+        val drm = stream.drm
+        val isDash = stream.isDash
         val item = MediaItem.Builder().setUri(stream.url).apply {
-            if (stream.isHls) setMimeType(MimeTypes.APPLICATION_M3U8)
+            when {
+                isDash -> setMimeType(MimeTypes.APPLICATION_MPD)
+                stream.isHls -> setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            if (drm != null && drm.isWidevine) {
+                setDrmConfiguration(
+                    MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
+                        .setLicenseUri(drm.licenseUrl)
+                        .setLicenseRequestHeaders(drm.headers)
+                        .setMultiSession(true)
+                        .build()
+                )
+            }
             if (stream.subtitles.isNotEmpty()) setSubtitleConfigurations(stream.subtitles.map { s ->
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(s.url))
                     .setMimeType(if (s.url.contains(".srt", true)) MimeTypes.APPLICATION_SUBRIP else MimeTypes.TEXT_VTT)
                     .setLanguage(s.language).setLabel(s.language).build()
             })
         }.build()
-        return if (stream.isHls) HlsMediaSource.Factory(factory).createMediaSource(item)
-        else ProgressiveMediaSource.Factory(factory).createMediaSource(item)
+        val clearKeys = drm?.takeIf { it.isClearKey }?.clearKeyPairs()
+        // License requests carry the link's own headers (Referer, Origin, User-Agent) too.
+        val licenseHttp = OkHttpDataSource.Factory(http).setUserAgent(ua)
+            .setDefaultRequestProperties(headers + (drm?.headers ?: emptyMap()))
+        val drmProvider: DrmSessionManagerProvider = if (clearKeys != null) {
+            DrmSessionManagerProvider { ClearKeyDrmSessionManager(clearKeys) }
+        } else {
+            DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(licenseHttp) }
+        }
+        return when {
+            isDash -> DashMediaSource.Factory(factory).setDrmSessionManagerProvider(drmProvider).createMediaSource(item)
+            stream.isHls -> HlsMediaSource.Factory(factory).setDrmSessionManagerProvider(drmProvider).createMediaSource(item)
+            else -> ProgressiveMediaSource.Factory(factory).setDrmSessionManagerProvider(drmProvider).createMediaSource(item)
+        }
     }
 
     /**
      * Plays the first link immediately and silently moves to the next one if it
      * fails, keeping the position. The user never sees a source list.
      */
-    fun play(player: ExoPlayer, streams: List<MzStream>, http: OkHttpClient = OkHttpClient(), startMs: Long = 0, onAllFailed: () -> Unit = {}): Playback {
-        return Session(player, streams, http, onAllFailed).also { it.begin(startMs) }
+    fun play(
+        player: ExoPlayer,
+        streams: List<MzStream>,
+        http: OkHttpClient = OkHttpClient(),
+        startMs: Long = 0,
+        stallTimeoutMs: Long = STALL_TIMEOUT_MS,
+        onAllFailed: () -> Unit = {},
+    ): Playback {
+        return Session(player, streams, http, stallTimeoutMs, onAllFailed).also { it.begin(startMs) }
     }
 
     /** BUJUU: a running playback; [stop] detaches it so a new channel can start cleanly. */
@@ -58,12 +100,13 @@ object MzPlayer {
     }
 
     /** How long a link may buffer without producing video before the next link is tried. */
-    private const val STALL_TIMEOUT_MS = 10_000L
+    const val STALL_TIMEOUT_MS = 10_000L
 
     private class Session(
         private val player: ExoPlayer,
         private val streams: List<MzStream>,
         private val http: OkHttpClient,
+        private val stallTimeoutMs: Long,
         private val onAllFailed: () -> Unit,
     ) : Playback {
         private var index = 0
@@ -110,7 +153,7 @@ object MzPlayer {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             handler.removeCallbacks(stall)
-            if (playbackState == Player.STATE_BUFFERING && !done) handler.postDelayed(stall, STALL_TIMEOUT_MS)
+            if (playbackState == Player.STATE_BUFFERING && !done) handler.postDelayed(stall, stallTimeoutMs)
         }
 
         override fun onPlayerError(error: PlaybackException) {

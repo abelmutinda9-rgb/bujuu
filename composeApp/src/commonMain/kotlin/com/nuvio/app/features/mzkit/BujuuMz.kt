@@ -37,6 +37,13 @@ data class MzLinkInfo(
     val subtitles: List<Pair<String, String>>,
     /** The source hides video segments behind a fake header; only the mz live player can unwrap them. */
     val unwrap: Boolean = false,
+    /** ClearKey pairs (`kid:key,kid:key`, hex) for a ClearKey-locked link, else null. */
+    val clearKeys: String? = null,
+    /** "clearkey" or "widevine" when the link is locked, else null. */
+    val drmScheme: String? = null,
+    /** Widevine license server for the phone's own Widevine, else null. */
+    val licenseUrl: String? = null,
+    val licenseHeaders: Map<String, String> = emptyMap(),
 )
 
 data class MzChannelInfo(

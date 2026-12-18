@@ -45,12 +45,14 @@ private fun MzStream.toInline() = LiveInlineLink(
     headers = headers,
     unwrap = live?.unwrap == true,
     quality = quality.takeIf { it.isNotBlank() },
+    clearKeys = drm?.takeIf { it.isClearKey }?.clearKeyPairs(),
+    widevine = drm?.isWidevine == true,
 )
 
 /**
  * The player at the top of Live TV: Media3 ExoPlayer with English audio preferred. Links are
  * ranked on the phone (working English feeds first) and played in order; a link that errors or
- * buffers for 10 seconds is dropped for the next one without any message. Expiring links are
+ * buffers for 10 seconds (25 on a weak connection) is dropped for the next one without any message. Expiring links are
  * looked up again once before giving up.
  */
 @Composable
@@ -63,7 +65,7 @@ private fun AndroidLiveInlinePlayer(
     val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnState by rememberUpdatedState(onState)
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        dev.mzkit.MzNetwork.livePlayer(context).apply {
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setPreferredAudioLanguages("en")
                 .build()
@@ -87,7 +89,7 @@ private fun AndroidLiveInlinePlayer(
     }
 
     LaunchedEffect(request.id) {
-        latestOnState(LiveInlineState(loading = true))
+        latestOnState(LiveInlineState(loading = true, weak = dev.mzkit.MzNetwork.isWeak(context)))
         player.stop()
         player.clearMediaItems()
         val engine = BujuuMz.engine as? AndroidBujuuMzEngine
@@ -123,7 +125,9 @@ private fun AndroidLiveInlinePlayer(
                             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launchReport(engine, link, "played")
                         }
                     }
-                    Player.STATE_BUFFERING -> latestOnState(LiveInlineState(loading = true, current = session?.current?.toInline()))
+                    Player.STATE_BUFFERING -> latestOnState(
+                        LiveInlineState(loading = true, weak = dev.mzkit.MzNetwork.isWeak(context), current = session?.current?.toInline()),
+                    )
                     else -> Unit
                 }
             }
@@ -139,7 +143,14 @@ private fun AndroidLiveInlinePlayer(
 
         fun start(links: List<MzStream>, onAllFailed: () -> Unit) {
             session?.stop()
-            session = MzPlayer.play(player, links, http, 0, onAllFailed)
+            session = MzPlayer.play(
+                player = player,
+                streams = links,
+                http = http,
+                startMs = 0,
+                stallTimeoutMs = dev.mzkit.MzNetwork.stallTimeoutMs(context),
+                onAllFailed = onAllFailed,
+            )
         }
 
         val failed = kotlinx.coroutines.CompletableDeferred<Unit>()

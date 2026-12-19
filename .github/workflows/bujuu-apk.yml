@@ -88,9 +88,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION_NAME=$(grep MARKETING_VERSION iosApp/Configuration/Version.xcconfig | cut -d'=' -f2 | tr -d ' 
-')
+          VERSION_NAME=$(grep MARKETING_VERSION iosApp/Configuration/Version.xcconfig | cut -d'=' -f2 | tr -d ' \r\n')
           TAG="v${VERSION_NAME}"
           echo "Tagging and publishing release $TAG..."
           gh release delete "$TAG" --yes || true
-          gh release create "$TAG" out/BUJUU.apk             --title "BUJUU $TAG"             --notes "BUJUU $TAG release featuring Android TV channel drawer overlay, TV remote number dialing, instant channel list startup from disk cache, and weak-connection progressive spinner."             --prerelease=false || true
+          gh release create "$TAG" out/BUJUU.apk --title "BUJUU $TAG" --notes "BUJUU $TAG release featuring Android TV channel drawer overlay, TV remote number dialing, instant channel list startup from disk cache, and weak-connection progressive spinner." --prerelease=false || true

@@ -44,6 +44,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -382,8 +383,9 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     }
 
     val colors = MaterialTheme.colorScheme
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
             .focusRequester(focusRequester)
@@ -699,7 +701,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
 
     // ---------------------------------------------------------------- Translucent TV Side Drawer (MOZZAtv style with BUJUU theme)
     if (tvDrawerOpen) {
-        PlatformBackHandler { tvDrawerOpen = false }
+        PlatformBackHandler(enabled = true) { tvDrawerOpen = false }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -756,6 +758,8 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    } // end root Box
 
     if (countryPicker) {
         AlertDialog(
@@ -825,55 +829,6 @@ private suspend fun loadSportsRows(): List<LiveSportsRow> = coroutineScope {
 @Composable
 private fun GroupRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
-    fun commitDialed() {
-        val digits = dialedDigits
-        dialedDigits = ""
-        if (digits.isBlank()) return
-        val num = digits.toIntOrNull()
-        if (num == null) return
-        if (num == 0) {
-            // "0" recalls previous channel
-            val prev = previousChannel
-            if (prev != null) {
-                play(prev)
-                dialedMessage = "Recalled ${prev.name}"
-            } else {
-                dialedMessage = "No previous channel"
-            }
-            return
-        }
-        val target = allChannels.firstOrNull { numbered[it.key] == num }
-        if (target != null) {
-            play(target)
-            dialedMessage = "Ch $num: ${target.name}"
-        } else {
-            dialedMessage = "Channel $num not found"
-        }
-    }
-
-    fun handleDigit(d: String) {
-        dialedMessage = null
-        val next = (dialedDigits + d).take(4)
-        dialedDigits = next
-    }
-
-    LaunchedEffect(dialedDigits) {
-        if (dialedDigits.isNotEmpty()) {
-            delay(1800L)
-            commitDialed()
-        }
-    }
-
-    LaunchedEffect(dialedMessage) {
-        if (dialedMessage != null) {
-            delay(2500L)
-            dialedMessage = null
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
-    }
 
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -917,55 +872,6 @@ private fun ChannelRow(
     onLongClick: () -> Unit,
 ) {
 
-    fun commitDialed() {
-        val digits = dialedDigits
-        dialedDigits = ""
-        if (digits.isBlank()) return
-        val num = digits.toIntOrNull()
-        if (num == null) return
-        if (num == 0) {
-            // "0" recalls previous channel
-            val prev = previousChannel
-            if (prev != null) {
-                play(prev)
-                dialedMessage = "Recalled ${prev.name}"
-            } else {
-                dialedMessage = "No previous channel"
-            }
-            return
-        }
-        val target = allChannels.firstOrNull { numbered[it.key] == num }
-        if (target != null) {
-            play(target)
-            dialedMessage = "Ch $num: ${target.name}"
-        } else {
-            dialedMessage = "Channel $num not found"
-        }
-    }
-
-    fun handleDigit(d: String) {
-        dialedMessage = null
-        val next = (dialedDigits + d).take(4)
-        dialedDigits = next
-    }
-
-    LaunchedEffect(dialedDigits) {
-        if (dialedDigits.isNotEmpty()) {
-            delay(1800L)
-            commitDialed()
-        }
-    }
-
-    LaunchedEffect(dialedMessage) {
-        if (dialedMessage != null) {
-            delay(2500L)
-            dialedMessage = null
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
-    }
 
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
@@ -1027,55 +933,6 @@ private fun ChannelRow(
 @Composable
 private fun ChannelLogo(logo: String?, name: String, modifier: Modifier) {
 
-    fun commitDialed() {
-        val digits = dialedDigits
-        dialedDigits = ""
-        if (digits.isBlank()) return
-        val num = digits.toIntOrNull()
-        if (num == null) return
-        if (num == 0) {
-            // "0" recalls previous channel
-            val prev = previousChannel
-            if (prev != null) {
-                play(prev)
-                dialedMessage = "Recalled ${prev.name}"
-            } else {
-                dialedMessage = "No previous channel"
-            }
-            return
-        }
-        val target = allChannels.firstOrNull { numbered[it.key] == num }
-        if (target != null) {
-            play(target)
-            dialedMessage = "Ch $num: ${target.name}"
-        } else {
-            dialedMessage = "Channel $num not found"
-        }
-    }
-
-    fun handleDigit(d: String) {
-        dialedMessage = null
-        val next = (dialedDigits + d).take(4)
-        dialedDigits = next
-    }
-
-    LaunchedEffect(dialedDigits) {
-        if (dialedDigits.isNotEmpty()) {
-            delay(1800L)
-            commitDialed()
-        }
-    }
-
-    LaunchedEffect(dialedMessage) {
-        if (dialedMessage != null) {
-            delay(2500L)
-            dialedMessage = null
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        runCatching { focusRequester.requestFocus() }
-    }
 
     val colors = MaterialTheme.colorScheme
     Box(

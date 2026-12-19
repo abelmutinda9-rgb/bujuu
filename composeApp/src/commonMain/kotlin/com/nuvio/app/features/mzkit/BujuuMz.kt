@@ -238,7 +238,10 @@ internal object BujuuMzStreams {
     private suspend fun tmdbFor(imdb: String, kind: String): String? {
         val key = "$kind:$imdb"
         if (tmdbCache.containsKey(key)) return tmdbCache[key]
-        val id = runCatching { BujuuIdLookup.imdbToTmdbViaCinemeta(imdb, kind) }.getOrNull()
+        val id = runCatching {
+            com.nuvio.app.features.tmdb.TmdbService.ensureTmdbId(imdb, kind)
+                ?: BujuuIdLookup.imdbToTmdbViaCinemeta(imdb, kind)
+        }.getOrNull()
         tmdbCache[key] = id
         return id
     }

@@ -22,15 +22,15 @@ object BujuuSourcePreference {
     }
 
     /** What the user tapped, so results for a different movie can be skipped. */
-    data class Expected(val title: String, val year: Int?)
+    data class Expected(val title: String, val year: Int?, val isAnime: Boolean = false)
 
     @kotlin.concurrent.Volatile
     private var expected: Expected? = null
 
     fun expectedSnapshot(): Expected? = expected
 
-    fun setExpected(title: String?, year: Int?) {
-        expected = title?.takeIf { it.isNotBlank() }?.let { Expected(it, year) }
+    fun setExpected(title: String?, year: Int?, isAnime: Boolean = false) {
+        expected = title?.takeIf { it.isNotBlank() }?.let { Expected(it, year, isAnime) }
     }
 
     /** Tier 1: fast, English, asked together and allowed to start playback straight away. */
@@ -38,6 +38,11 @@ object BujuuSourcePreference {
         // mz-kit's on-phone race (all its sources at once, links already checked).
         "bujuufast",
         "vidlink", "vidsrc", "vidfast", "videasy", "vidlove", "vixsrc", "castle", "cinemacity",
+    )
+
+    private val animeScrapers = setOf(
+        "animepahe", "hianime", "animekai", "allanime", "anizone", "animetsu", "anikototv",
+        "reanime", "animegg", "animeheaven", "kickassanime"
     )
 
     /** Tier 2: worked in testing but slower or often French audio. */
@@ -77,6 +82,7 @@ object BujuuSourcePreference {
     private fun providerRank(stream: StreamItem): Int {
         val compact = providerKey(stream)
         if ("torrentio" in compact) return 1_000_000
+        if (expected?.isAnime == false && animeScrapers.any { it in compact }) return 900_000
         fastTier.indexOfFirst { it in compact }.takeIf { it >= 0 }?.let { return it }
         secondTier.indexOfFirst { it in compact }.takeIf { it >= 0 }?.let { return 100 + it }
         backupTier.indexOfFirst { it in compact }.takeIf { it >= 0 }?.let { return 500 + it }
@@ -93,16 +99,24 @@ object BujuuSourcePreference {
      */
     fun matchesExpected(stream: StreamItem): Boolean {
         val target = expected ?: return true
+        val compact = providerKey(stream)
+        if (!target.isAnime && animeScrapers.any { it in compact }) {
+            return false
+        }
         val text = searchable(stream)
         target.year?.let { year ->
             val years = Regex("\\b(19[3-9]\\d|20[0-4]\\d)\\b").findAll(text).map { it.value.toInt() }.toList()
             if (years.isNotEmpty() && years.none { kotlin.math.abs(it - year) <= 1 }) return false
         }
-        val filename = stream.behaviorHints.filename?.takeIf { it.isNotBlank() } ?: return true
-        val words = normalize(target.title).split(' ').filter { it.length >= 3 && it !in stopWords }
-        if (words.isEmpty()) return true
-        val haystack = normalize(filename)
-        return words.any { it in haystack }
+        val textForMatching = (stream.behaviorHints.filename ?: stream.description ?: stream.name.orEmpty()).takeIf { it.isNotBlank() }
+        if (textForMatching != null) {
+            val words = normalize(target.title).split(' ').filter { it.length >= 3 && it !in stopWords }
+            if (words.isNotEmpty()) {
+                val haystack = normalize(textForMatching)
+                if (words.none { it in haystack }) return false
+            }
+        }
+        return true
     }
 
     private val stopWords = setOf("the", "and", "for", "with", "from", "part")
@@ -128,6 +142,9 @@ object BujuuSourcePreference {
     fun autoPlayCandidates(streams: List<StreamItem>): List<StreamItem> {
         val ordered = order(streams)
         val good = ordered.filter(::matchesExpected)
+        if (expected?.isAnime == false) {
+            return good
+        }
         return good.ifEmpty { ordered }
     }
 }

@@ -8,12 +8,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object TmdbSettingsRepository {
+    private const val DEFAULT_TMDB_API_KEY = "a0f3ec7ad97db59c00931e7a88a827da"
     private val _uiState = MutableStateFlow(TmdbSettings())
     val uiState: StateFlow<TmdbSettings> = _uiState.asStateFlow()
 
     private var hasLoaded = false
 
-    private var enabled = false
+    private var enabled = true
     private var apiKey = ""
     private var language = "en"
     private var useTrailers = true
@@ -42,7 +43,7 @@ object TmdbSettingsRepository {
         return _uiState.value
     }
 
-    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY }
+    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY.ifBlank { DEFAULT_TMDB_API_KEY } }
 
     fun setEnabled(value: Boolean) {
         ensureLoaded()
@@ -165,7 +166,7 @@ object TmdbSettingsRepository {
         val wasLoaded = hasLoaded
         val previousApiKey = apiKey
         hasLoaded = true
-        enabled = TmdbSettingsStorage.loadEnabled() ?: false
+        enabled = TmdbSettingsStorage.loadEnabled() ?: true
         apiKey = TmdbSettingsStorage.loadApiKey()?.trim().orEmpty()
         val storedLanguage = TmdbSettingsStorage.loadLanguage()
         language = if (storedLanguage == null) "en" else normalizeLanguage(storedLanguage)

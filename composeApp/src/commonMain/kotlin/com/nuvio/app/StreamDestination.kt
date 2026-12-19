@@ -105,7 +105,10 @@ internal fun StreamDestination(
         } else {
             null
         }
-        com.nuvio.app.features.streams.BujuuSourcePreference.setExpected(meta?.name ?: launch.title, year)
+        val isAnime = (launch.parentMetaId ?: launch.videoId).startsWith("kitsu") ||
+            launch.type == "anime" ||
+            (launch.parentMetaType ?: launch.type) == "anime"
+        com.nuvio.app.features.streams.BujuuSourcePreference.setExpected(meta?.name ?: launch.title, year, isAnime)
         true
     }
     val streamRouteScope = rememberCoroutineScope()

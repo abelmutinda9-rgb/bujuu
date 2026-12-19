@@ -86,6 +86,12 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.app_logo_wordmark
 import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.clickable
+import com.nuvio.app.core.ui.PlatformBackHandler
 
 /*
  * BUJUU Live TV: a player-first layout (player on top, info strip, groups on the left and a
@@ -159,16 +165,26 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     var menuOpen by remember { mutableStateOf(false) }
     var countryPicker by remember { mutableStateOf(false) }
 
-    var allChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
-    var localChannels by remember { mutableStateOf<List<LiveChannel>>(emptyList()) }
+    val initialCached = remember { LiveTvRepository.loadCachedChannels() }
+    var allChannels by remember { mutableStateOf<List<LiveChannel>>(initialCached) }
+    var localChannels by remember { mutableStateOf<List<LiveChannel>>(initialCached.filter { it.country == countryCode }) }
     var sportsRows by remember { mutableStateOf<List<LiveSportsRow>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(initialCached.isEmpty()) }
     var favorites by remember { mutableStateOf(LiveTvFavorites.store?.load().orEmpty()) }
 
     var now by remember { mutableStateOf<NowPlaying?>(null) }
+    var previousChannel by remember { mutableStateOf<LiveChannel?>(null) }
     var inlineActive by remember { mutableStateOf(true) }
     var playerState by remember { mutableStateOf(LiveInlineState()) }
     var clock by remember { mutableStateOf(LiveTvPlatform.clockText?.invoke().orEmpty()) }
+
+    // TV channel side-drawer state
+    var tvDrawerOpen by rememberSaveable { mutableStateOf(false) }
+
+    // TV direct channel-number dialing state (0-9)
+    var dialedDigits by remember { mutableStateOf("") }
+    var dialedMessage by remember { mutableStateOf<String?>(null) }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -178,13 +194,18 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     }
 
     LaunchedEffect(countryCode) {
-        loading = allChannels.isEmpty()
+        if (allChannels.isEmpty()) loading = true
         coroutineScope {
             val all = async { runCatching { LiveTvRepository.channelsWithMz(null) }.getOrDefault(emptyList()) }
             val local = async { runCatching { LiveTvRepository.channelsWithMz(countryCode) }.getOrDefault(emptyList()) }
             val sports = async { runCatching { loadSportsRows() }.getOrDefault(emptyList()) }
-            localChannels = local.await()
-            allChannels = (all.await() + localChannels).distinctBy { it.key }
+            val freshLocal = local.await()
+            val freshAll = (all.await() + freshLocal).distinctBy { it.key }
+            if (freshAll.isNotEmpty()) {
+                allChannels = freshAll
+                localChannels = freshLocal
+                LiveTvRepository.saveCachedChannels(freshAll)
+            }
             sportsRows = sports.await()
         }
         loading = false
@@ -226,6 +247,9 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
 
     fun play(channel: LiveChannel) {
         inlineActive = true
+        if (now?.channel != null && now?.channel?.key != channel.key) {
+            previousChannel = now?.channel
+        }
         now = NowPlaying(
             key = channel.key,
             number = numbered[channel.key],
@@ -235,6 +259,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             request = channel.toRequest(),
             channel = channel,
         )
+        LiveTvPlatform.saveLastChannelKey?.invoke(channel.key)
     }
 
     fun play(row: LiveSportsRow) {
@@ -295,12 +320,65 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    // Start the first local channel once, like switching on a TV.
+    // Start the last saved channel (or first local channel on first launch), like a real TV.
     LaunchedEffect(localChannels, allChannels) {
         if (now == null) {
-            val first = localChannels.byLanguage(languageMode).firstOrNull() ?: allChannels.byLanguage(languageMode).firstOrNull()
+            val savedKey = LiveTvPlatform.readLastChannelKey?.invoke()
+            val saved = if (!savedKey.isNullOrBlank()) allChannels.firstOrNull { it.key == savedKey } else null
+            val first = saved ?: localChannels.byLanguage(languageMode).firstOrNull() ?: allChannels.byLanguage(languageMode).firstOrNull()
             if (first != null) play(first)
         }
+    }
+
+
+    fun commitDialed() {
+        val digits = dialedDigits
+        dialedDigits = ""
+        if (digits.isBlank()) return
+        val num = digits.toIntOrNull()
+        if (num == null) return
+        if (num == 0) {
+            // "0" recalls previous channel
+            val prev = previousChannel
+            if (prev != null) {
+                play(prev)
+                dialedMessage = "Recalled ${prev.name}"
+            } else {
+                dialedMessage = "No previous channel"
+            }
+            return
+        }
+        val target = allChannels.firstOrNull { numbered[it.key] == num }
+        if (target != null) {
+            play(target)
+            dialedMessage = "Ch $num: ${target.name}"
+        } else {
+            dialedMessage = "Channel $num not found"
+        }
+    }
+
+    fun handleDigit(d: String) {
+        dialedMessage = null
+        val next = (dialedDigits + d).take(4)
+        dialedDigits = next
+    }
+
+    LaunchedEffect(dialedDigits) {
+        if (dialedDigits.isNotEmpty()) {
+            delay(1800L)
+            commitDialed()
+        }
+    }
+
+    LaunchedEffect(dialedMessage) {
+        if (dialedMessage != null) {
+            delay(2500L)
+            dialedMessage = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
     }
 
     val colors = MaterialTheme.colorScheme
@@ -308,11 +386,50 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
+            .focusRequester(focusRequester)
+            .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.ChannelUp -> { zap(-1); true }
                     Key.ChannelDown -> { zap(1); true }
+                    Key.DirectionLeft -> {
+                        if (!tvDrawerOpen) { tvDrawerOpen = true; true } else false
+                    }
+                    Key.DirectionCenter, Key.Enter -> {
+                        if (dialedDigits.isNotEmpty()) {
+                            // Immediately switch to dialed number
+                            commitDialed()
+                            true
+                        } else if (!tvDrawerOpen) {
+                            tvDrawerOpen = true
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Back, Key.Escape -> {
+                        if (dialedDigits.isNotEmpty()) {
+                            dialedDigits = ""
+                            dialedMessage = null
+                            true
+                        } else if (tvDrawerOpen) {
+                            tvDrawerOpen = false
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    Key.Zero, Key.NumPad0 -> { handleDigit("0"); true }
+                    Key.One, Key.NumPad1 -> { handleDigit("1"); true }
+                    Key.Two, Key.NumPad2 -> { handleDigit("2"); true }
+                    Key.Three, Key.NumPad3 -> { handleDigit("3"); true }
+                    Key.Four, Key.NumPad4 -> { handleDigit("4"); true }
+                    Key.Five, Key.NumPad5 -> { handleDigit("5"); true }
+                    Key.Six, Key.NumPad6 -> { handleDigit("6"); true }
+                    Key.Seven, Key.NumPad7 -> { handleDigit("7"); true }
+                    Key.Eight, Key.NumPad8 -> { handleDigit("8"); true }
+                    Key.Nine, Key.NumPad9 -> { handleDigit("9"); true }
                     else -> false
                 }
             },
@@ -535,6 +652,111 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
         }
     }
 
+
+    // ---------------------------------------------------------------- TV Number dialing HUD overlay
+    if (dialedDigits.isNotEmpty() || dialedMessage != null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 70.dp, end = 24.dp),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.85f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, colors.primary),
+                shadowElevation = 8.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (dialedDigits.isNotEmpty()) {
+                        Text(
+                            text = dialedDigits,
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primary,
+                        )
+                        Text(
+                            text = "Press OK or wait to switch",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.7f),
+                        )
+                    }
+                    if (dialedMessage != null) {
+                        Text(
+                            text = dialedMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Translucent TV Side Drawer (MOZZAtv style with BUJUU theme)
+    if (tvDrawerOpen) {
+        PlatformBackHandler { tvDrawerOpen = false }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable { tvDrawerOpen = false },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.60f)
+                    .background(colors.surface.copy(alpha = 0.94f))
+                    .clickable(enabled = false) {}, // prevent dismiss on drawer content click
+            ) {
+                // Left category column
+                LazyColumn(
+                    modifier = Modifier
+                        .width(130.dp)
+                        .fillMaxHeight()
+                        .background(colors.background.copy(alpha = 0.85f)),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                ) {
+                    items(groups, key = { it.id }) { g ->
+                        GroupRow(
+                            label = g.label,
+                            selected = g.id == group,
+                            onClick = { group = g.id },
+                        )
+                    }
+                }
+
+                Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outline))
+
+                // Right channel column
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp),
+                ) {
+                    itemsIndexed(visible, key = { _, c -> c.key }) { _, channel ->
+                        ChannelRow(
+                            number = numbered[channel.key],
+                            logo = channel.logo,
+                            name = channel.name,
+                            subtitle = channel.describe(),
+                            playing = channel.key == now?.key,
+                            favourite = channel.key in favorites,
+                            onClick = {
+                                play(channel)
+                                tvDrawerOpen = false
+                            },
+                            onLongClick = { toggleFavorite(channel) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     if (countryPicker) {
         AlertDialog(
             onDismissRequest = { countryPicker = false },
@@ -602,6 +824,57 @@ private suspend fun loadSportsRows(): List<LiveSportsRow> = coroutineScope {
 
 @Composable
 private fun GroupRow(label: String, selected: Boolean, onClick: () -> Unit) {
+
+    fun commitDialed() {
+        val digits = dialedDigits
+        dialedDigits = ""
+        if (digits.isBlank()) return
+        val num = digits.toIntOrNull()
+        if (num == null) return
+        if (num == 0) {
+            // "0" recalls previous channel
+            val prev = previousChannel
+            if (prev != null) {
+                play(prev)
+                dialedMessage = "Recalled ${prev.name}"
+            } else {
+                dialedMessage = "No previous channel"
+            }
+            return
+        }
+        val target = allChannels.firstOrNull { numbered[it.key] == num }
+        if (target != null) {
+            play(target)
+            dialedMessage = "Ch $num: ${target.name}"
+        } else {
+            dialedMessage = "Channel $num not found"
+        }
+    }
+
+    fun handleDigit(d: String) {
+        dialedMessage = null
+        val next = (dialedDigits + d).take(4)
+        dialedDigits = next
+    }
+
+    LaunchedEffect(dialedDigits) {
+        if (dialedDigits.isNotEmpty()) {
+            delay(1800L)
+            commitDialed()
+        }
+    }
+
+    LaunchedEffect(dialedMessage) {
+        if (dialedMessage != null) {
+            delay(2500L)
+            dialedMessage = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -643,6 +916,57 @@ private fun ChannelRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+
+    fun commitDialed() {
+        val digits = dialedDigits
+        dialedDigits = ""
+        if (digits.isBlank()) return
+        val num = digits.toIntOrNull()
+        if (num == null) return
+        if (num == 0) {
+            // "0" recalls previous channel
+            val prev = previousChannel
+            if (prev != null) {
+                play(prev)
+                dialedMessage = "Recalled ${prev.name}"
+            } else {
+                dialedMessage = "No previous channel"
+            }
+            return
+        }
+        val target = allChannels.firstOrNull { numbered[it.key] == num }
+        if (target != null) {
+            play(target)
+            dialedMessage = "Ch $num: ${target.name}"
+        } else {
+            dialedMessage = "Channel $num not found"
+        }
+    }
+
+    fun handleDigit(d: String) {
+        dialedMessage = null
+        val next = (dialedDigits + d).take(4)
+        dialedDigits = next
+    }
+
+    LaunchedEffect(dialedDigits) {
+        if (dialedDigits.isNotEmpty()) {
+            delay(1800L)
+            commitDialed()
+        }
+    }
+
+    LaunchedEffect(dialedMessage) {
+        if (dialedMessage != null) {
+            delay(2500L)
+            dialedMessage = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -702,6 +1026,57 @@ private fun ChannelRow(
 
 @Composable
 private fun ChannelLogo(logo: String?, name: String, modifier: Modifier) {
+
+    fun commitDialed() {
+        val digits = dialedDigits
+        dialedDigits = ""
+        if (digits.isBlank()) return
+        val num = digits.toIntOrNull()
+        if (num == null) return
+        if (num == 0) {
+            // "0" recalls previous channel
+            val prev = previousChannel
+            if (prev != null) {
+                play(prev)
+                dialedMessage = "Recalled ${prev.name}"
+            } else {
+                dialedMessage = "No previous channel"
+            }
+            return
+        }
+        val target = allChannels.firstOrNull { numbered[it.key] == num }
+        if (target != null) {
+            play(target)
+            dialedMessage = "Ch $num: ${target.name}"
+        } else {
+            dialedMessage = "Channel $num not found"
+        }
+    }
+
+    fun handleDigit(d: String) {
+        dialedMessage = null
+        val next = (dialedDigits + d).take(4)
+        dialedDigits = next
+    }
+
+    LaunchedEffect(dialedDigits) {
+        if (dialedDigits.isNotEmpty()) {
+            delay(1800L)
+            commitDialed()
+        }
+    }
+
+    LaunchedEffect(dialedMessage) {
+        if (dialedMessage != null) {
+            delay(2500L)
+            dialedMessage = null
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
+
     val colors = MaterialTheme.colorScheme
     Box(
         modifier = modifier

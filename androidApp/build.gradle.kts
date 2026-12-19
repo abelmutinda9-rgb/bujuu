@@ -25,10 +25,14 @@ val localProps = Properties().apply {
     val propsFile = rootProject.file("local.properties")
     if (propsFile.exists()) propsFile.inputStream().use { load(it) }
 }
-val releaseStoreFile = localProps.getProperty("NUVIO_RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
-val releaseStorePassword = localProps.getProperty("NUVIO_RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
-val releaseKeyAlias = localProps.getProperty("NUVIO_RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
-val releaseKeyPassword = localProps.getProperty("NUVIO_RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseStoreFile = envOrLocalProperty("BUJUU_RELEASE_STORE_FILE")
+    ?: localProps.getProperty("NUVIO_RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+val releaseStorePassword = envOrLocalProperty("BUJUU_RELEASE_STORE_PASSWORD")
+    ?: localProps.getProperty("NUVIO_RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = envOrLocalProperty("BUJUU_RELEASE_KEY_ALIAS")
+    ?: localProps.getProperty("NUVIO_RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = envOrLocalProperty("BUJUU_RELEASE_KEY_PASSWORD")
+    ?: localProps.getProperty("NUVIO_RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
 val releaseKeystore = releaseStoreFile?.let(rootProject::file)
 fun envOrLocalProperty(key: String): String? =
     providers.environmentVariable(key).orNull?.trim()?.takeIf { it.isNotBlank() }
@@ -126,7 +130,9 @@ android {
 
     splits {
         abi {
-            isEnable = buildsReleaseApks
+            // Keep one universal APK containing all supported ABIs so users don't have split installs
+            val forceUniversal = providers.gradleProperty("bujuu.universal.apk").map(String::toBooleanStrict).getOrElse(true)
+            isEnable = buildsReleaseApks && !forceUniversal
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = false

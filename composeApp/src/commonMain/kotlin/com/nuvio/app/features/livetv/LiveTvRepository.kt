@@ -23,6 +23,7 @@ enum class LiveCategory(val label: String) {
 }
 
 /** One Live TV channel: a DaddyLive channel (web player) or a free iptv-org stream (BUJUU player). */
+@kotlinx.serialization.Serializable
 data class LiveChannel(
     val key: String,
     val name: String,
@@ -62,7 +63,22 @@ object LiveTvRepository {
     private val countryCache = mutableMapOf<String, List<LiveChannel>>()
     private var scheduleCache: Pair<Long, List<LiveEvent>>? = null
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
+
+    /** Load cached channels from local disk for instant Live TV display. */
+    fun loadCachedChannels(): List<LiveChannel> {
+        val raw = runCatching { LiveTvPlatform.readCachedChannels?.invoke() }.getOrNull() ?: return emptyList()
+        return runCatching { json.decodeFromString<List<LiveChannel>>(raw) }.getOrDefault(emptyList())
+    }
+
+    /** Save freshly loaded channels to local disk so next launch starts instantly. */
+    fun saveCachedChannels(channels: List<LiveChannel>) {
+        if (channels.isEmpty()) return
+        runCatching {
+            val encoded = json.encodeToString(channels)
+            LiveTvPlatform.saveCachedChannels?.invoke(encoded)
+        }
+    }
 
     val countries = listOf(
         LiveCountry("KE", "Kenya", "🇰🇪"), LiveCountry("UG", "Uganda", "🇺🇬"), LiveCountry("TZ", "Tanzania", "🇹🇿"),
@@ -312,18 +328,23 @@ object LiveTvRepository {
         val engine = com.nuvio.app.features.mzkit.BujuuMz.engine
         val mz = async {
             if (engine == null) emptyList()
-            else runCatching {
-                val primary = engine.channels(code)
-                // Pan-African channels for African countries, like BUJUU's own list.
-                val extra = if (code != null && isAfrican(code)) {
-                    engine.channels(null).filter { it.country == null && it.name.contains("africa", ignoreCase = true) }
-                } else {
-                    emptyList()
-                }
-                (primary + extra).map(::fromMz)
-            }.getOrDefault(emptyList())
+            else kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                runCatching {
+                    val primary = engine.channels(code)
+                    val extra = if (code != null && isAfrican(code)) {
+                        engine.channels(null).filter { it.country == null && it.name.contains("africa", ignoreCase = true) }
+                    } else {
+                        emptyList()
+                    }
+                    (primary + extra).map(::fromMz)
+                }.getOrDefault(emptyList())
+            }.orEmpty()
         }
-        val own = async { runCatching { if (code == null) allChannels() else channelsFor(code) }.getOrDefault(emptyList()) }
+        val own = async {
+            kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                runCatching { if (code == null) allChannels() else channelsFor(code) }.getOrDefault(emptyList())
+            }.orEmpty()
+        }
         val mzList = mz.await()
         val seen = mzList.mapTo(mutableSetOf()) { nameKey(it.name) }
         (mzList + own.await().filter { seen.add(nameKey(it.name)) }).distinctBy { it.key }

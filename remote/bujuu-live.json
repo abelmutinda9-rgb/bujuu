@@ -1,3 +1,16 @@
 {
-  "daddyliveHosts": ["thedaddy.li", "daddylivestream.com", "dlhd.dad"]
+  "daddyliveHosts": [
+    "thedaddy.li",
+    "daddylivestream.com",
+    "dlhd.dad"
+  ],
+  "minAppVersionCode": 166,
+  "minAppVersionName": "1.1.0-beta.8",
+  "updateNotice": "New BUJUU update with Android TV channel drawer, number entry, fast cached channels and stable updates.",
+  "features": {
+    "liveTvFastCache": true,
+    "tvChannelDrawer": true,
+    "channelNumberDialing": true,
+    "weakNetworkBoost": true
+  }
 }

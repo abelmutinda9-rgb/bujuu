@@ -33,7 +33,22 @@ import java.util.Locale
 
 /** Installs the Android Live TV hooks (inline ExoPlayer and clock). */
 object AndroidLiveTv {
+    private const val PREFS_NAME = "bujuu_live_tv"
+    private const val KEY_LAST_CHANNEL = "last_channel_key"
+    private const val KEY_CACHED_CHANNELS = "cached_channels_json"
+
+    fun install(appContext: android.content.Context) {
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        LiveTvPlatform.inlinePlayer = { request, modifier, onState -> AndroidLiveInlinePlayer(request, modifier, onState) }
+        LiveTvPlatform.clockText = { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
+        LiveTvPlatform.readLastChannelKey = { prefs.getString(KEY_LAST_CHANNEL, null) }
+        LiveTvPlatform.saveLastChannelKey = { key -> prefs.edit().putString(KEY_LAST_CHANNEL, key).apply() }
+        LiveTvPlatform.readCachedChannels = { prefs.getString(KEY_CACHED_CHANNELS, null) }
+        LiveTvPlatform.saveCachedChannels = { json -> prefs.edit().putString(KEY_CACHED_CHANNELS, json).apply() }
+    }
+
     fun install() {
+        // Fallback for callers without context; MainActivity passes context
         LiveTvPlatform.inlinePlayer = { request, modifier, onState -> AndroidLiveInlinePlayer(request, modifier, onState) }
         LiveTvPlatform.clockText = { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
     }

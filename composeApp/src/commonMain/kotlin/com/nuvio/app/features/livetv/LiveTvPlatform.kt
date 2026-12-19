@@ -41,4 +41,16 @@ object LiveTvPlatform {
 
     /** The phone's local time as HH:mm for the top bar. */
     var clockText: (() -> String)? = null
+
+    /** Reads the last played channel key, or null on first launch. */
+    var readLastChannelKey: (() -> String?)? = null
+
+    /** Saves the last played channel key so returning to Live TV stays on the same channel. */
+    var saveLastChannelKey: ((String) -> Unit)? = null
+
+    /** Cached channels from the previous session for instant startup without waiting for network. */
+    var readCachedChannels: (() -> String?)? = null
+
+    /** Saves fresh channels json to disk for next instant startup. */
+    var saveCachedChannels: ((String) -> Unit)? = null
 }

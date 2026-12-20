@@ -4,13 +4,60 @@
     "daddylivestream.com",
     "dlhd.dad"
   ],
-  "minAppVersionCode": 167,
-  "minAppVersionName": "1.1.0-beta.9",
-  "updateNotice": "New BUJUU update with restored TVizle live TV channels, TMDB metadata/stream matching fix, and anime stream separation.",
+  "minAppVersionCode": 168,
+  "minAppVersionName": "1.1.0-beta.10",
+  "updateNotice": "BUJUU v1.1.0-beta.10: Faster buffering failover, channel retry controls, and East Africa public stream candidates (availability varies).",
   "features": {
     "liveTvFastCache": true,
     "tvChannelDrawer": true,
     "channelNumberDialing": true,
     "weakNetworkBoost": true
-  }
+  },
+  "customChannels": [
+    {
+      "key": "custom:ke:inooro",
+      "name": "Inooro TV",
+      "logo": null,
+      "country": "KE",
+      "category": "Entertainment",
+      "streamUrl": "https://live-onesignal.royalmedia.co.ke/live/T-MxRsFebq6zx7k2QFMbLw.m3u8",
+      "language": "en"
+    },
+    {
+      "key": "custom:ke:k24",
+      "name": "K24 TV",
+      "logo": null,
+      "country": "KE",
+      "category": "News",
+      "streamUrl": "https://livecdn.premiumfree.tv/afxpstr/K24Backup/index.m3u8",
+      "language": "en"
+    },
+    {
+      "key": "custom:ke:akilikids",
+      "name": "Akili Kids!",
+      "logo": null,
+      "country": "KE",
+      "category": "Kids",
+      "streamUrl": "https://m6.livecdn.io/akilikids.co.ke/akilikids.smil/playlist.m3u8",
+      "language": "en"
+    },
+    {
+      "key": "custom:ke:kameme",
+      "name": "Kameme TV",
+      "logo": null,
+      "country": "KE",
+      "category": "Entertainment",
+      "streamUrl": "https://kamemetv.co.ke/hls/ktv.m3u8",
+      "language": "en"
+    },
+    {
+      "key": "custom:ke:morningcloud",
+      "name": "Morning Cloud TV",
+      "logo": null,
+      "country": "KE",
+      "category": "News",
+      "streamUrl": "https://livecdn.live247stream.com/mc/tv/playlist.m3u8",
+      "language": "en"
+    }
+  ]
 }

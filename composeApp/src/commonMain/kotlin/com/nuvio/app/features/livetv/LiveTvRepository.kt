@@ -5,6 +5,7 @@ import com.nuvio.app.features.sports.bujuuDeviceTimeZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -237,6 +238,21 @@ object LiveTvRepository {
     private val groupRegex = Regex("""group-title="([^"]*)"""")
     private val bracketRegex = Regex("""\[[^\]]*\]|\([^)]*\)""")
 
+    private var customChannelsCache: List<LiveChannel>? = null
+
+    suspend fun remoteCustomChannels(): List<LiveChannel> {
+        customChannelsCache?.let { return it }
+        val loaded = runCatching {
+            val raw = httpGetText(REMOTE_CONFIG_URL)
+            val root = json.parseToJsonElement(raw).jsonObject
+            root["customChannels"]?.jsonArray?.mapNotNull { el ->
+                runCatching { json.decodeFromJsonElement(LiveChannel.serializer(), el) }.getOrNull()
+            }.orEmpty()
+        }.getOrDefault(emptyList())
+        if (loaded.isNotEmpty()) customChannelsCache = loaded
+        return loaded
+    }
+
     suspend fun countryChannels(code: String): List<LiveChannel> {
         countryCache[code]?.let { return it }
         val text = runCatching {
@@ -260,8 +276,14 @@ object LiveTvRepository {
                     info = null
                     if (!line.startsWith("http")) return@forEach
                     val rawName = meta.substringAfterLast(',').trim()
-                    if (rawName.contains("[Geo-blocked]", true) || rawName.contains("[Not 24/7]", true)) return@forEach
-                    val name = rawName.replace(bracketRegex, "").replace(Regex("\\s+"), " ").trim().ifBlank { rawName }
+                    if (rawName.contains("[Geo-blocked]", true)) return@forEach
+                    val name = rawName
+                        .replace("[Not 24/7]", "", ignoreCase = true)
+                        .replace("[Geo-blocked]", "", ignoreCase = true)
+                        .replace(bracketRegex, "")
+                        .replace(Regex("\\s+"), " ")
+                        .trim()
+                        .ifBlank { rawName }
                     val group = groupRegex.find(meta)?.groupValues?.get(1)
                     out += LiveChannel(
                         key = "iptv:${line.hashCode()}",
@@ -340,14 +362,20 @@ object LiveTvRepository {
                 }.getOrDefault(emptyList())
             }.orEmpty()
         }
+        val custom = async {
+            kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                val list = remoteCustomChannels()
+                if (code == null) list else list.filter { it.country == code || it.country == null }
+            }.orEmpty()
+        }
         val own = async {
             kotlinx.coroutines.withTimeoutOrNull(6_000L) {
                 runCatching { if (code == null) allChannels() else channelsFor(code) }.getOrDefault(emptyList())
             }.orEmpty()
         }
-        val mzList = mz.await()
-        val seen = mzList.mapTo(mutableSetOf()) { nameKey(it.name) }
-        (mzList + own.await().filter { seen.add(nameKey(it.name)) }).distinctBy { it.key }
+        val candidates = custom.await() + mz.await() + own.await()
+        val seen = mutableSetOf<String>()
+        candidates.filter { seen.add(nameKey(it.name)) }.distinctBy { it.key }
     }
 
     // ---------------------------------------------------------------- Daily schedule

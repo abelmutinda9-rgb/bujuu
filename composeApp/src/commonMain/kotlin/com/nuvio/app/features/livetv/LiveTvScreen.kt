@@ -541,7 +541,34 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                         }
                     }
                 } else if (playerState.failed) {
-                    Text("Not available right now", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(16.dp),
+                    ) {
+                        Text(
+                            "Channel currently unavailable",
+                            color = Color.White.copy(alpha = 0.9f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            onClick = { current.channel?.let { play(it) } },
+                            shape = RoundedCornerShape(20.dp),
+                            color = colors.primary,
+                            contentColor = Color.Black,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = "Retry", modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Retry", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
             } else if (current != null) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(56.dp))

@@ -30,13 +30,13 @@ object MzNetwork {
     }.getOrDefault(false)
 
     /** How long a link may buffer before the next one is tried. */
-    fun stallTimeoutMs(context: Context): Long = if (isWeak(context)) 25_000L else 10_000L
+    fun stallTimeoutMs(context: Context): Long = if (isWeak(context)) 14_000L else 7_000L
 
     /** Time allowed for checking whether links answer. */
-    fun probeTimeoutMs(context: Context): Long = if (isWeak(context)) 18_000L else 9_000L
+    fun probeTimeoutMs(context: Context): Long = if (isWeak(context)) 14_000L else 8_000L
 
     /** Per-request timeout for link checks, in seconds. */
-    fun probeRequestSeconds(context: Context): Long = if (isWeak(context)) 12L else 5L
+    fun probeRequestSeconds(context: Context): Long = if (isWeak(context)) 8L else 4L
 
     /**
      * ExoPlayer for live TV: starts at a low quality on weak connections and keeps a larger

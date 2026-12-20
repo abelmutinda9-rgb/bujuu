@@ -100,7 +100,7 @@ object MzPlayer {
     }
 
     /** How long a link may buffer without producing video before the next link is tried. */
-    const val STALL_TIMEOUT_MS = 10_000L
+    const val STALL_TIMEOUT_MS = 7_000L
 
     private class Session(
         private val player: ExoPlayer,

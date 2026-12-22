@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.mzkit.BujuuMz
 import com.nuvio.app.features.mzkit.BujuuMzSports
@@ -383,13 +384,9 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     }
 
     val colors = MaterialTheme.colorScheme
-    Box(modifier = modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
+    Box(
+        modifier = modifier
             .fillMaxSize()
-            .background(colors.background)
-            .focusRequester(focusRequester)
-            .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
@@ -400,7 +397,6 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                     }
                     Key.DirectionCenter, Key.Enter -> {
                         if (dialedDigits.isNotEmpty()) {
-                            // Immediately switch to dialed number
                             commitDialed()
                             true
                         } else if (!tvDrawerOpen) {
@@ -435,6 +431,13 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                     else -> false
                 }
             },
+    ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .focusRequester(focusRequester)
+            .focusable(),
     ) {
         // ---------------------------------------------------------------- top bar
         Row(
@@ -534,7 +537,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                 host(current.request, Modifier.fillMaxSize()) { playerState = it }
                 if (playerState.loading) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = colors.primary, modifier = Modifier.size(40.dp))
+                        NuvioLoadingIndicator(color = colors.primary, modifier = Modifier.size(40.dp), active = true)
                         if (playerState.weak) {
                             Spacer(Modifier.height(10.dp))
                             Text("Weak connection, still trying…", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)

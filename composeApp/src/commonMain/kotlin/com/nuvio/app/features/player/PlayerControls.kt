@@ -663,6 +663,7 @@ internal fun PlayPauseControlButton(
         if (isBuffering) {
             NuvioLoadingIndicator(
                 modifier = Modifier.size(metrics.playIconSize),
+                active = true,
             )
         } else {
             Icon(

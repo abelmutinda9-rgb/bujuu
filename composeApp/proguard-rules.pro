@@ -67,8 +67,8 @@
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 -keep interface com.k2fsa.sherpa.onnx.** { *; }
 
-# BUJUU × mz-kit: JavaScript bridge and signature check.
+# Keep only JavaScript bridge entry points stable; allow R8 to shrink and
+# obfuscate the on-device mz-kit implementation.
 -keepclassmembers class dev.mzkit.** { @android.webkit.JavascriptInterface <methods>; }
--keep class dev.mzkit.** { *; }
 -keep class net.i2p.crypto.eddsa.** { *; }
 -dontwarn sun.security.x509.**

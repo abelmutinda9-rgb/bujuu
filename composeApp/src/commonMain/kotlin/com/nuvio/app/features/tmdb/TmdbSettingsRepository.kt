@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object TmdbSettingsRepository {
-    private const val DEFAULT_TMDB_API_KEY = "a0f3ec7ad97db59c00931e7a88a827da"
     private val _uiState = MutableStateFlow(TmdbSettings())
     val uiState: StateFlow<TmdbSettings> = _uiState.asStateFlow()
 
@@ -43,7 +42,7 @@ object TmdbSettingsRepository {
         return _uiState.value
     }
 
-    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY.ifBlank { DEFAULT_TMDB_API_KEY } }
+    fun effectiveApiKey(): String = snapshot().apiKey.ifBlank { TmdbConfig.API_KEY }
 
     fun setEnabled(value: Boolean) {
         ensureLoaded()

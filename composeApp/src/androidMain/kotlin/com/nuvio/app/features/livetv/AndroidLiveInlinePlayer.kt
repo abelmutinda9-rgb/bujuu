@@ -208,6 +208,9 @@ private fun AndroidLiveInlinePlayer(
                 setShutterBackgroundColor(AndroidColor.BLACK)
                 setBackgroundColor(AndroidColor.BLACK)
                 keepScreenOn = true
+                isFocusable = false
+                isFocusableInTouchMode = false
+                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
             }
         },
     )

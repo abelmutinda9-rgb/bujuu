@@ -12,6 +12,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -135,7 +139,22 @@ internal fun AppTabHost(
                         searchFocusRequestCount = state.searchFocusRequestCount + 1,
                         scrollToTopRequests = requests.searchScrollToTopRequests,
                     )
-                } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                } else {
+                // BUJUU (TV remote): pressing Up at the top of Home lands on the search button,
+                // which floats over the page and is not in the normal Up path.
+                val searchButtonFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown ||
+                            event.key != androidx.compose.ui.input.key.Key.DirectionUp
+                        ) return@onPreviewKeyEvent false
+                        if (!focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)) {
+                            runCatching { searchButtonFocus.requestFocus() }
+                        }
+                        true
+                    },
+                ) {
                 key(state.homeContentGeneration) {
                     HomeScreen(
                         modifier = Modifier.fillMaxSize(),
@@ -152,9 +171,12 @@ internal fun AppTabHost(
                     )
                 }
                     BujuuHomeSearchButton(
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd),
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.TopEnd)
+                            .focusRequester(searchButtonFocus),
                         onClick = { showSearch = true },
                     )
+                }
                 }
             }
 

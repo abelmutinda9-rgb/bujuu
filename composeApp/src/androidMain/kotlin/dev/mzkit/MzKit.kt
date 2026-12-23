@@ -125,7 +125,8 @@ class MzKit private constructor(context: Context, private val manifestUrl: Strin
 
     /** Backup links collected so far for a resolveFirst session. */
     suspend fun backups(session: String): List<MzStream> =
-        (js("MZ.backups", JSONArray().put(session), 5_000) as? JSONArray).mapObjects(MzStream::from)
+        // MZ.backups returns { done, streams }.
+        (js("MZ.backups", JSONArray().put(session), 5_000) as? JSONObject)?.optJSONArray("streams").mapObjects(MzStream::from)
 
     /** Start resolving in the background (title focused / details opened / next episode). */
     suspend fun prefetch(vararg reqs: MzRequest) {

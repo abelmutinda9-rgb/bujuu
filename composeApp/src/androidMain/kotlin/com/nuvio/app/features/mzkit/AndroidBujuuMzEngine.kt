@@ -36,8 +36,28 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
         }
     }
 
+    /**
+     * Returns as soon as the first checked link is ready instead of waiting for every source,
+     * so Play starts quickly. Backups found in the next moment are added after it; a search
+     * the title page already started (prefetch) is reused rather than started again.
+     */
     override suspend fun resolve(req: MzMediaRequest): List<MzLinkInfo> = withContext(Dispatchers.IO) {
-        kit.resolve(req.toMz()).map { it.toInfo() }
+        val mz = req.toMz()
+        val r = runCatching { kit.resolveFirst(mz, timeoutMs = FIRST_TIMEOUT_MS) }.getOrNull() ?: JSONObject()
+        val first = r.optJSONObject("stream")?.let(MzStream::from)?.takeIf { it.url.isNotBlank() }
+        if (first == null) {
+            // Nothing came back in time (or an older engine): fall back to the full search.
+            return@withContext runCatching { kit.resolve(mz) }.getOrDefault(emptyList()).map { it.toInfo() }
+        }
+        val backups = buildList {
+            r.optJSONArray("backups")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { add(MzStream.from(it)) } }
+            val session = r.optString("session").takeIf { it.isNotBlank() && it != "null" }
+            if (session != null) {
+                kotlinx.coroutines.delay(BACKUP_WAIT_MS)
+                addAll(runCatching { kit.backups(session) }.getOrDefault(emptyList()))
+            }
+        }
+        (listOf(first) + backups).filter { it.url.isNotBlank() }.distinctBy { it.url }.map { it.toInfo() }
     }
 
     override suspend fun prefetch(req: MzMediaRequest) {
@@ -100,6 +120,8 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
     suspend fun orderedLive(kind: String, raw: String): List<MzStream> = withContext(Dispatchers.IO) {
         val links = runCatching { resolveLive(kind, raw) }.getOrDefault(emptyList())
         if (links.size <= 1) return@withContext links
+        // mz-kit already fetched real video from these links; no need to check them again.
+        if (links.first().checked && !links.first().soft) return@withContext links
         // A weak connection gets longer checks so working links are not mistaken for dead ones.
         val reqSeconds = dev.mzkit.MzNetwork.probeRequestSeconds(app)
         val pickTimeout = dev.mzkit.MzNetwork.probeTimeoutMs(app)
@@ -198,6 +220,8 @@ class AndroidBujuuMzEngine(context: Context) : BujuuMzEngine {
 
     private companion object {
         const val MAX_PROBES = 12
+        const val FIRST_TIMEOUT_MS = 15_000L
+        const val BACKUP_WAIT_MS = 600L
         const val GRACE_MS = 1_200L
         const val PROBE_UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
     }

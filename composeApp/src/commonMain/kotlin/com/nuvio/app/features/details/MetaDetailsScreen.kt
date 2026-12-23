@@ -823,6 +823,14 @@ fun MetaDetailsScreen(
                     }
                 }
                 val primaryVideoId = seriesStreamVideoId ?: seriesAction?.videoId ?: meta.id
+                // BUJUU: warm up the episode the Play button will actually open, not just S1E1.
+                LaunchedEffect(meta.id, seriesAction?.seasonNumber, seriesAction?.episodeNumber) {
+                    val s = seriesAction?.seasonNumber
+                    val e = seriesAction?.episodeNumber
+                    if (s != null && e != null && !(s == 1 && e == 1)) {
+                        com.nuvio.app.features.mzkit.BujuuMzStreams.prefetch(meta.type, meta.id, meta.name, meta.releaseInfo, s, e)
+                    }
+                }
                 val shufflePoolEmpty = shuffleSettings.enabled && seriesAction == null
                 val isPrimaryPlayEnabled = shufflePoolEmpty || playbackAvailability.canPlay(
                     type = meta.type,

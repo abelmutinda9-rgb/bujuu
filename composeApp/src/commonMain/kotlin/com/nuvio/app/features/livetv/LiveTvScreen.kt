@@ -30,7 +30,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
@@ -187,6 +190,27 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
     var dialedDigits by remember { mutableStateOf("") }
     var dialedMessage by remember { mutableStateOf<String?>(null) }
     val focusRequester = remember { FocusRequester() }
+    // TV remote: the top bar (search, menu) and the search box get the remote's keys
+    // themselves; the screen-wide shortcuts below only apply to the channel area.
+    val searchFieldFocus = remember { FocusRequester() }
+    val searchButtonFocus = remember { FocusRequester() }
+    var topBarFocused by remember { mutableStateOf(false) }
+    var screenFocused by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun closeSearch() {
+        searching = false
+        query = ""
+        keyboard?.hide()
+        runCatching { focusRequester.requestFocus() }
+    }
+    LaunchedEffect(searching) {
+        if (searching) {
+            // Put the cursor in the box and bring up the keyboard as soon as search opens.
+            delay(50)
+            runCatching { searchFieldFocus.requestFocus() }
+            keyboard?.show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -202,10 +226,14 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             val local = async { runCatching { LiveTvRepository.channelsWithMz(countryCode) }.getOrDefault(emptyList()) }
             val sports = async { runCatching { loadSportsRows() }.getOrDefault(emptyList()) }
             val freshLocal = local.await()
-            val freshAll = (all.await() + freshLocal).distinctBy { it.key }
+            // Keep a logo we already had when a fresh list comes back without one
+            // (the engine fills missing logos a moment after it answers).
+            val knownLogos = allChannels.mapNotNull { c -> c.logo?.takeIf { it.isNotBlank() }?.let { c.key to it } }.toMap()
+            fun LiveChannel.keepLogo() = if (logo.isNullOrBlank() && knownLogos[key] != null) copy(logo = knownLogos[key]) else this
+            val freshAll = (all.await() + freshLocal).distinctBy { it.key }.map { it.keepLogo() }
             if (freshAll.isNotEmpty()) {
                 allChannels = freshAll
-                localChannels = freshLocal
+                localChannels = freshLocal.map { it.keepLogo() }
                 LiveTvRepository.saveCachedChannels(freshAll)
             }
             sportsRows = sports.await()
@@ -389,7 +417,27 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (searching) {
+                    // Typing goes to the search box: numbers type, OK/Enter search, Back closes search.
+                    return@onPreviewKeyEvent if (event.key == Key.Back || event.key == Key.Escape) {
+                        closeSearch(); true
+                    } else false
+                }
+                if (topBarFocused) {
+                    // Let the search and menu buttons get OK, Left and Right normally.
+                    return@onPreviewKeyEvent when (event.key) {
+                        Key.ChannelUp -> { zap(-1); true }
+                        Key.ChannelDown -> { zap(1); true }
+                        else -> false
+                    }
+                }
                 when (event.key) {
+                    Key.DirectionUp -> {
+                        // From the channel area, Up reaches the search button in the top bar.
+                        if (screenFocused && !tvDrawerOpen && dialedDigits.isEmpty()) {
+                            runCatching { searchButtonFocus.requestFocus() }.isSuccess
+                        } else false
+                    }
                     Key.ChannelUp -> { zap(-1); true }
                     Key.ChannelDown -> { zap(1); true }
                     Key.DirectionLeft -> {
@@ -437,6 +485,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(colors.background)
             .focusRequester(focusRequester)
+            .onFocusChanged { screenFocused = it.isFocused }
             .focusable(),
     ) {
         // ---------------------------------------------------------------- top bar
@@ -445,17 +494,19 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .background(colors.surface)
                 .padding(start = 16.dp, end = 4.dp)
-                .height(56.dp),
+                .height(56.dp)
+                .onFocusChanged { topBarFocused = it.hasFocus },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (searching) {
                 TextField(
                     value = query,
                     onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusRequester(searchFieldFocus),
                     singleLine = true,
                     placeholder = { Text("Search channels", color = colors.onSurfaceVariant) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                     textStyle = MaterialTheme.typography.bodyLarge,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -465,7 +516,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                         cursorColor = colors.primary,
                     ),
                 )
-                IconButton(onClick = { searching = false; query = "" }) {
+                IconButton(onClick = { closeSearch() }) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close search", tint = colors.onSurface)
                 }
             } else {
@@ -477,7 +528,7 @@ fun LiveTvScreen(modifier: Modifier = Modifier) {
                 )
                 Spacer(Modifier.weight(1f))
                 Text(clock, style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant)
-                IconButton(onClick = { searching = true }) {
+                IconButton(onClick = { searching = true }, modifier = Modifier.focusRequester(searchButtonFocus)) {
                     Icon(Icons.Rounded.Search, contentDescription = "Search", tint = colors.onSurface)
                 }
             }

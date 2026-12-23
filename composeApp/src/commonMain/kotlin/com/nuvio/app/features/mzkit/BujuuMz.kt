@@ -122,6 +122,13 @@ internal object BujuuMzStreams {
 
     fun isMz(stream: StreamItem): Boolean = stream.addonId == ADDON_ID
 
+    /** True when BUJUU Fast is running and can look this title up (IMDb, TMDB or Kitsu id). */
+    fun canResolve(videoId: String): Boolean {
+        if (BujuuMz.engine == null || videoId.startsWith("bujuu-live")) return false
+        val head = videoId.substringBefore(':')
+        return head.startsWith("tt") || head == "tmdb" || head == "kitsu"
+    }
+
     fun source(type: String, videoId: String, season: Int?, episode: Int?): ServerStreamSource? {
         val engine = BujuuMz.engine ?: return null
         if (videoId.startsWith("bujuu-live")) return null
@@ -131,14 +138,30 @@ internal object BujuuMzStreams {
         }
     }
 
-    /** Called when a title page opens so the first link is ready before Play is pressed. */
-    fun prefetch(type: String, id: String, title: String?, releaseInfo: String?) {
+    /**
+     * Called when a title page opens so the first link is ready before Play is pressed.
+     * For shows, pass the episode the Play button points to (next or resumed episode);
+     * without one it warms up S1E1.
+     */
+    fun prefetch(
+        type: String,
+        id: String,
+        title: String?,
+        releaseInfo: String?,
+        season: Int? = null,
+        episode: Int? = null,
+    ) {
         val engine = BujuuMz.engine ?: return
         scope.launch {
             runCatching {
                 val isSeries = type != "movie"
                 val year = releaseInfo?.let { Regex("(19|20)\\d{2}").find(it)?.value?.toIntOrNull() }
-                val req = request(type, id, if (isSeries) 1 else null, if (isSeries) 1 else null, title, year) ?: return@runCatching
+                val req = request(
+                    type, id,
+                    if (isSeries) season ?: 1 else null,
+                    if (isSeries) episode ?: 1 else null,
+                    title, year,
+                ) ?: return@runCatching
                 engine.prefetch(req)
             }
         }

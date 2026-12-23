@@ -16,6 +16,10 @@ data class MzStream(
     val live: MzLive?,
     /** BUJUU: locked stream, played with the phone's own ClearKey or Widevine. */
     val drm: MzDrm? = null,
+    /** mz-kit fetched actual video from this link (not just the playlist). */
+    val checked: Boolean = false,
+    /** Only the playlist answered in time; kept as a backup. */
+    val soft: Boolean = false,
 ) {
     val isHls get() = type == "hls" || url.contains(".m3u8", ignoreCase = true)
     val isDash get() = type == "dash" || url.contains(".mpd", ignoreCase = true)
@@ -42,6 +46,8 @@ data class MzStream(
                     clearKeys = (d.optJSONObject("keys") ?: d.optJSONObject("clearKeys")).toStringMap(),
                 )
             },
+            checked = o.optBoolean("checked", false),
+            soft = o.optBoolean("soft", false),
         )
     }
 }
